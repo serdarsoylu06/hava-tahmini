@@ -18,3 +18,12 @@ export function pyBicim(x: number, n = 0): string {
   }
   return (x < 0 || Object.is(x, -0) ? "-" : "") + govde;
 }
+
+/** Beaufort ölçeği: km/s üst sınırları (WMO). 0 sakin … 12 kasırga. */
+const BOFOR_SINIR = [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118];
+export function bofor(kms: number): number {
+  const i = BOFOR_SINIR.findIndex((s) => kms < s);
+  return i === -1 ? 12 : i;
+}
+/** km/s → knot (deniz mili/saat). */
+export const knot = (kms: number): number => kms / 1.852;

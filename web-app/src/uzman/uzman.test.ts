@@ -5,7 +5,7 @@ import { istemciOlustur } from "../veri/istemci";
 import type { Deger, Tablo } from "../veri/tipler";
 import * as analiz from "./analiz";
 import { adimSaati, alanMeta, alanSec, type AlanMeta, ayniZaman, degiskenVar, DENIZ_ALANLARI, DENIZ_KAYNAGI, DENIZ_SICAKLIGI_ALANI, enYakinZaman, KOK, kosuYaz, metaDogrula, MODELLER, type ModelKodu, omAdresi, ufukSaati } from "./katmanlar";
-import { DENIZ_KATMANLARI, KATMANLAR, TUM_KATMANLAR } from "./katmanMetinleri";
+import { DENIZ_KATMANLARI, KATMANLAR, TUM_KATMANLAR, UST_KATMANLARI } from "./katmanMetinleri";
 
 const yakin = (b: Deger | undefined, r: Deger | undefined, ad: string) => {
   if (b == null || r == null) expect(b ?? null, ad).toBe(r ?? null);
@@ -217,5 +217,17 @@ describe("ansambl model seçimi", () => {
   });
   it("üye sayısı olmayan adı olduğu gibi bırakır", () => {
     expect(analiz.kisaModelAdi("Deneme modeli")).toBe("Deneme modeli");
+  });
+});
+
+describe("üst seviye katmanları", () => {
+  it("ayrı grupta, Streamlit katmanlarından sonra, denizden önce", () => {
+    expect(TUM_KATMANLAR.slice(KATMANLAR.length, KATMANLAR.length + UST_KATMANLARI.length)).toEqual(UST_KATMANLARI);
+    expect(UST_KATMANLARI.every((k) => k.ust && !k.deniz && k.degisken.endsWith("hPa") && k.izo && k.bak.length >= 3)).toBe(true);
+  });
+  it("seviye rüzgârı u/v bileşenlerinden türetilebilir sayılır", () => {
+    const meta: AlanMeta = { alan: "ecmwf_ifs025", kosu: "2026-12-22T06:00", gecerlilik: [], degiskenler: ["wind_u_component_250hPa", "wind_v_component_250hPa"] };
+    expect(degiskenVar(meta, "wind_speed_250hPa")).toBe(true);
+    expect(degiskenVar(meta, "wind_speed_500hPa")).toBe(false);
   });
 });

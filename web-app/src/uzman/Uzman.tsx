@@ -12,6 +12,7 @@ import { gosterim, Lejant, olcekBirimi } from "./Lejant";
 
 const MODEL_ANAHTARI = "havalab_model", KATMAN_ANAHTARI = "havalab_katman", INCE_ANAHTARI = "havalab_ince", ORTME_ANAHTARI = "havalab_ortme";
 const ILK_DENIZ = KATMANLAR.find((k) => k.deniz)?.kod;
+const ILK_UST = KATMANLAR.find((k) => k.ust)?.kod;
 const oku = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const sakla = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* depo kapalı: seçim bu oturumda kalır */ } };
 
@@ -57,6 +58,11 @@ export function Uzman({ istemci, konum, tahmin, noktaSec, analiz }: UzmanOzellik
   /** Seçili geçerlilik zamanı (UTC). null: "şu an"a en yakın adım. Model değişince aynı an korunur. */
   const [seciliZaman, setSeciliZaman] = useState<string | null>(null);
   const [yukleniyor, setYukleniyor] = useState(false);
+  // ilk renkli katman çizilene kadar haritanın ortasında görünür bir yükleme perdesi durur (ilk açılış 10–15 sn sürebiliyor)
+  const [ilkCizildi, setIlkCizildi] = useState(false);
+  // harita kurulurken bir kez "yüklenmiyor" der; perde ancak gerçek bir yükleme başlayıp bittikten sonra kalkar
+  const yuklemeGoruldu = useRef(false);
+  const yukleniyorBildir = (v: boolean) => { setYukleniyor(v); if (v) yuklemeGoruldu.current = true; else if (yuklemeGoruldu.current) setIlkCizildi(true); };
   const [haritaHatasi, setHaritaHatasi] = useState("");
   const [dokunulan, setDokunulan] = useState<{ lat: number; lon: number; deger: number | null } | null>(null);
   const [yukseklik, setYukseklik] = useState<(typeof YUKSEKLIKLER)[number]>("kapali");
@@ -179,6 +185,7 @@ export function Uzman({ istemci, konum, tahmin, noktaSec, analiz }: UzmanOzellik
             const var_ = katmanVar(k);
             return (
               <Fragment key={k.kod}>
+                {k.kod === ILK_UST && <span className="uz-grup">Üst seviye</span>}
                 {k.kod === ILK_DENIZ && <span className="uz-grup">Deniz</span>}
                 <button type="button" aria-pressed={katman.kod === k.kod} disabled={!var_} onClick={() => katmanSec(k.kod)}
                         title={var_ ? undefined : `${m.ad} bu katmanı yayımlamıyor`}>{k.ad}</button>
@@ -240,15 +247,23 @@ export function Uzman({ istemci, konum, tahmin, noktaSec, analiz }: UzmanOzellik
           </label>
           <label><span className="gizli">Katman</span>
             <select value={katman.kod} onChange={(e) => katmanSec(e.target.value)}>
-              <optgroup label="Hava">{KATMANLAR.filter((k) => !k.deniz).map((k) => <option key={k.kod} value={k.kod} disabled={!katmanVar(k)}>{k.ad}</option>)}</optgroup>
+              <optgroup label="Hava">{KATMANLAR.filter((k) => !k.deniz && !k.ust).map((k) => <option key={k.kod} value={k.kod} disabled={!katmanVar(k)}>{k.ad}</option>)}</optgroup>
+              <optgroup label="Üst seviye">{KATMANLAR.filter((k) => k.ust).map((k) => <option key={k.kod} value={k.kod} disabled={!katmanVar(k)}>{k.ad}</option>)}</optgroup>
               <optgroup label="Deniz">{KATMANLAR.filter((k) => k.deniz).map((k) => <option key={k.kod} value={k.kod} disabled={!katmanVar(k)}>{k.ad}</option>)}</optgroup>
             </select>
           </label>
         </div>
 
-        <Harita koyu={koyu} ortme={ortme} konum={konum} kaynak={kaynak} yukleniyor={setYukleniyor} hata={setHaritaHatasi}
+        <Harita koyu={koyu} ortme={ortme} konum={konum} kaynak={kaynak} yukleniyor={yukleniyorBildir} hata={setHaritaHatasi}
                 nokta={(lat, lon, deger) => { setDokunulan({ lat, lon, deger }); noktaSec(lat, lon); }} />
 
+        {!ilkCizildi && !haritaHatasi && alanlar.tur !== "hata" && !yokMu && (
+          <div className="uz-perde" role="status">
+            <span className="uz-perde-cubuk" aria-hidden="true" />
+            <b>Harita verisi indiriliyor</b>
+            <small>İlk açılışta birkaç saniye sürebilir; sonraki adımlar daha hızlı gelir.</small>
+          </div>
+        )}
         <div className="uz-bilgi" role="status">
           {alanlar.tur === "yukleniyor" && <span>Model bilgisi alınıyor…</span>}
           {alanlar.tur === "hata" && <span className="uz-uyari">Harita verisi alınamadı. {alanlar.mesaj}</span>}

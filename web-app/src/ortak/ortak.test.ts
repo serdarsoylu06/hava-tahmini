@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { referans } from "../referans";
 import { kerteriz, mesafeKm, YON8, yonAdi } from "./cografya";
 import { durum, simge } from "./hava";
-import { pyBicim } from "./sayi";
+import { bofor, knot, pyBicim } from "./sayi";
 import { koyuMu, SIRADAKI, temaCoz, type TemaSecimi } from "../kabuk/tema";
 import { sonSecimCoz } from "./url";
 import { GUNLER, gunYaz, haftaGunu, saatBasi, yerelSaat, zamanYaz } from "./zaman";
@@ -119,4 +119,11 @@ describe("tema seçimi", () => {
     for (let i = 0; i < 3; i++) { s = SIRADAKI[s]; gorulen.push(s); }
     expect(gorulen).toEqual(["oto", "acik", "koyu", "oto"]);
   });
+});
+
+describe("denizcilik birimleri", () => {
+  it("Beaufort sınırları", () => {
+    expect([0, 0.9, 1, 5.9, 6, 19.9, 20, 38.9, 39, 74.9, 75, 117.9, 118, 200].map(bofor)).toEqual([0, 0, 1, 1, 2, 3, 4, 5, 6, 8, 9, 11, 12, 12]);
+  });
+  it("knot", () => { expect(knot(18.52)).toBeCloseTo(10, 6); });
 });

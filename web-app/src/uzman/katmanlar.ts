@@ -95,8 +95,14 @@ const TURETILEN: Readonly<Record<string, readonly string[]>> = {
   wind_speed_10m: ["wind_u_component_10m", "wind_v_component_10m"],
 };
 
+/** Rüzgâr hızı, yayımlanmadığında aynı seviyenin u/v bileşenlerinden türetilir (harita paketi bunu kendisi yapar). */
+function turetilen(degisken: string): readonly string[] | undefined {
+  const r = /^wind_speed_(.+)$/.exec(degisken);
+  return TURETILEN[degisken] ?? (r ? [`wind_u_component_${r[1]}`, `wind_v_component_${r[1]}`] : undefined);
+}
+
 export function degiskenVar(meta: AlanMeta, degisken: string): boolean {
-  return meta.degiskenler.includes(degisken) || (TURETILEN[degisken]?.every((k) => meta.degiskenler.includes(k)) ?? false);
+  return meta.degiskenler.includes(degisken) || (turetilen(degisken)?.every((k) => meta.degiskenler.includes(k)) ?? false);
 }
 
 /** Değişkenin okunacağı alan: modelin alanlarından onu yayımlayan ilki; hiçbirinde yoksa null. */

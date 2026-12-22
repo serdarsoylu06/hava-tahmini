@@ -9,7 +9,7 @@
   --golge: inset 0 1px 0 rgba(255, 255, 255, .05), 0 2px 4px rgba(0, 0, 0, .22), 0 10px 24px -6px rgba(0, 0, 0, .4);
   /* iki yazı ailesi: metin ve sayılar Inter, başlıklar Space Grotesk. --mono adı kaldı ama artık Inter'dir: sayılar
      eşit genişlikli rakamlarla (tabular-nums, aşağıda body'de) alt alta hizalanır */
-  --mono: "Inter", system-ui, sans-serif; --baslik: "Space Grotesk", "Inter", sans-serif;
+  --mono: "Inter Variable", "Inter", system-ui, sans-serif; --baslik: "Space Grotesk Variable", "Space Grotesk", "Inter Variable", "Inter", sans-serif;
   /* köşe yarıçapı ölçeği: kartlar, düğme ve kutular, küçük öğeler */
   --r-buyuk: 18px; --r-orta: 12px; --r-kucuk: 8px;
   /* grafik kartının içindeki çizgiler (kart koyu temada koyu, açık temada açıktır) */
@@ -48,7 +48,7 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--zemin); color: var(--metin); font: 15px/1.5 "Inter", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+body { margin: 0; background: var(--zemin); color: var(--metin); font: 15px/1.5 "Inter Variable", "Inter", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 h1, h2, h3 { font-family: var(--baslik); letter-spacing: -.015em; }
 button, input { font: inherit; color: inherit; }
 /* iOS, yazısı 16px'ten küçük bir giriş ya da seçim kutusuna dokunulunca sayfayı büyütür ve öyle bırakır:
@@ -57,6 +57,10 @@ button, input { font: inherit; color: inherit; }
 button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; }
 a { color: var(--vurgu); }
 @media (prefers-reduced-motion: reduce) { .mz-katman * { animation: none !important; } }
+/* klavyeyle gelen için ilk durak: başlığı atlayıp içeriğe geçer; odaklanınca görünür */
+.atla { position: absolute; left: 12px; top: -60px; z-index: 100; padding: 10px 16px; border-radius: var(--r-orta); background: var(--vurgu); color: var(--vurgu-metin); font-weight: 700; text-decoration: none; }
+.atla:focus { top: 12px; }
+main:focus { outline: none; }
 .gizli { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* env(safe-area-inset-*): çentikli telefonlarda ve ana ekrandan tam ekran açılışta içerik kenar boşluklarına girmesin */
@@ -83,6 +87,7 @@ a { color: var(--vurgu); }
 .ipucu { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; color: var(--ikinci); }
 .ipucu ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; flex: 1 1 320px; }
 .ipucu li { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 520px) { .ipucu ul { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; flex-basis: 100%; } .ipucu li { font-size: 12.5px; } }
 .ipucu svg { fill: none; stroke: var(--vurgu); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .ipucu .cip { flex: none; min-height: 34px; padding: 5px 14px; font-size: 13px; }
 .logo { display: flex; align-items: center; gap: 9px; font-family: var(--baslik); font-weight: 700; font-size: 17px; margin: 0; }
@@ -167,6 +172,7 @@ a { color: var(--vurgu); }
 .mz-sicak { font-family: var(--baslik); font-weight: 700; line-height: .9; letter-spacing: -.06em; font-size: clamp(76px, 10vw, 120px); }
 .mz-yan { padding-bottom: 8px; }
 .mz-durum { font-family: var(--baslik); font-size: 22px; font-weight: 600; }
+.mz-simdi { font-family: "Inter Variable", "Inter", sans-serif; font-size: 13px; font-weight: 500; opacity: .75; margin-right: 2px; }
 .mz-ek { font-size: 15px; opacity: .92; }
 .mz-not { margin: 8px 0 0; font-family: var(--baslik); font-size: clamp(18px, 2vw, 22px); line-height: 1.3; font-weight: 500; max-width: 34ch; }
 .mz-oneri { margin: 6px 0 0; align-self: flex-start; background: rgba(14, 24, 24, .55); border: 1px solid rgba(255, 255, 255, .16); border-radius: var(--r-orta); padding: 8px 12px; font-size: 14.5px; font-weight: 500; }
@@ -178,7 +184,12 @@ a { color: var(--vurgu); }
 .mz-tane { position: absolute; top: -10px; border-radius: 50%; background: rgba(245, 250, 245, .9); animation: mzKar linear infinite; }
 .mz-sis { position: absolute; left: -30%; width: 160%; border-radius: 50%; background: radial-gradient(closest-side, rgba(220, 232, 224, .35), transparent); animation: mzSis ease-in-out infinite alternate; }
 .mz-simsek { position: absolute; inset: 0; background: rgba(200, 225, 255, .5); opacity: 0; animation: mzSimsek 9s linear infinite; }
-@keyframes mzYagmur { to { transform: translate(-60px, 560px); } }
+@keyframes mzYagmur { to { transform: translate(var(--yagmur-x, -60px), 560px); } }
+/* bulutlar sahnenin bir ucundan öbürüne kayar (yön ve hız rüzgârdan) */
+.mz-bulut { animation: mzBulut linear infinite; } .mz-bulut.ters { animation-name: mzBulutTers; }
+@keyframes mzBulut { from { transform: translateX(-200px); } to { transform: translateX(1400px); } }
+@keyframes mzBulutTers { from { transform: translateX(1400px); } to { transform: translateX(-200px); } }
+@media (prefers-reduced-motion: reduce) { .mz-bulut { animation: none; transform: translateX(var(--bulut-dur, 600px)); } }
 @keyframes mzKar { to { transform: translate(24px, 480px); } }
 @keyframes mzSis { from { transform: translateX(-6%); } to { transform: translateX(6%); } }
 @keyframes mzSimsek { 0%, 91%, 94%, 100% { opacity: 0; } 92% { opacity: .8; } 93% { opacity: .15; } 93.5% { opacity: .6; } }
@@ -277,7 +288,7 @@ a { color: var(--vurgu); }
 .olcut summary { position: absolute; top: 0; right: 0; width: 36px; height: 34px; margin: 0; padding: 0; font-size: 0; list-style: none; cursor: pointer; }
 .olcut summary::-webkit-details-marker { display: none; }
 .olcut summary::after { content: "i"; position: absolute; top: 8px; right: 8px; width: 16px; height: 16px; border-radius: 50%; border: 1.4px solid var(--soluk); color: var(--soluk);
-                        font: 700 10.5px/14px "Inter", sans-serif; text-align: center; box-sizing: border-box; }
+                        font: 700 10.5px/14px "Inter Variable", "Inter", sans-serif; text-align: center; box-sizing: border-box; }
 .olcut details[open] summary::after { background: var(--vurgu); border-color: var(--vurgu); color: var(--vurgu-metin); }
 .olcut details p { margin-top: 4px; }
 @media (max-width: 1100px) and (min-width: 861px) { .olcutler-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -409,7 +420,7 @@ a { color: var(--vurgu); }
   /* sayfa başlığı: tek satır başlık + dönem seçimi; yer adı ve tanıtım küçük */
   .sy-bas-ust { flex-wrap: nowrap; align-items: flex-start; gap: 8px; }
   .sy-bas h2 { font-size: 18px; line-height: 1.25; margin: 2px 0 0; min-width: 0; }
-  .sy-yer { display: block; margin-top: 3px; font-family: "Inter", sans-serif; font-size: 12.5px; font-weight: 500; letter-spacing: 0; color: var(--ikinci); }
+  .sy-yer { display: block; margin-top: 3px; font-family: "Inter Variable", "Inter", sans-serif; font-size: 12.5px; font-weight: 500; letter-spacing: 0; color: var(--ikinci); }
   .sy-yer i { display: none; }
   .sy-bas .an-cipler { flex: none; flex-wrap: nowrap; gap: 3px; }
   .sy-tanitim { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 10px; font-size: 13px; }
@@ -451,7 +462,7 @@ a { color: var(--vurgu); }
 .cz-taban { stroke: var(--cz-taban); }
 .cz-yazi { fill: var(--kart-ikinci); font: 11.5px var(--mono); }
 .cz-deger { fill: var(--kart-metin); font: 700 12px var(--mono); stroke: var(--kart); stroke-width: 3.5px; stroke-linejoin: round; paint-order: stroke; }
-.cz-esik { font: 600 10.5px "Inter", sans-serif; stroke: var(--kart); stroke-width: 3px; stroke-linejoin: round; paint-order: stroke; }
+.cz-esik { font: 600 10.5px "Inter Variable", "Inter", sans-serif; stroke: var(--kart); stroke-width: 3px; stroke-linejoin: round; paint-order: stroke; }
 .cz-golge { fill: var(--cz-golge); }
 .cz-imlec { stroke: var(--kart-metin); stroke-width: 1; }
 .cz-isaret { stroke: var(--mavi); stroke-width: 1.5; }
@@ -487,7 +498,7 @@ a { color: var(--vurgu); }
 .uy summary::after { content: ""; position: absolute; right: 16px; top: 15px; width: 7px; height: 7px; border-right: 2px solid var(--ikinci); border-bottom: 2px solid var(--ikinci);
                      transform: rotate(45deg); transition: transform .15s; }
 .uy[open] summary::after { transform: rotate(-135deg); top: 19px; }
-.uy h3 { margin: 0 0 2px; font-family: "Inter", sans-serif; letter-spacing: 0; font-size: 14px; font-weight: 700; }
+.uy h3 { margin: 0 0 2px; font-family: "Inter Variable", "Inter", sans-serif; letter-spacing: 0; font-size: 14px; font-weight: 700; }
 .uy-ozet { display: block; }
 .uy-neden { margin: 0; padding: 0 14px 12px; font-size: 13.5px; color: var(--ikinci); }
 .uy-neden b { color: var(--metin); }
@@ -510,12 +521,13 @@ a { color: var(--vurgu); }
 .gk-derece small { font-size: 13px; color: var(--soluk); }
 /* "Bugün" şeridi: güneş, UV, görüş, ay */
 .bg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.bg-kelime { font-size: 22px !important; text-transform: capitalize; }
 .bg-kart { padding: 12px 14px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .bg dt { font-size: 13px; color: var(--soluk); }
 .bg dd { margin: 0; font-size: 13.5px; color: var(--ikinci); }
 .bg dd b { color: var(--metin); font-weight: 600; }
 .bg-buyuk { font-family: var(--baslik); font-size: 30px !important; font-weight: 700; line-height: 1.15; color: var(--metin) !important; letter-spacing: -.02em; }
-.bg-buyuk small { font-family: "Inter", sans-serif; font-size: 13.5px; font-weight: 600; color: var(--ikinci); margin-left: 7px; letter-spacing: 0; }
+.bg-buyuk small { font-family: "Inter Variable", "Inter", sans-serif; font-size: 13.5px; font-weight: 600; color: var(--ikinci); margin-left: 7px; letter-spacing: 0; }
 .bg-ek { font-size: 12.5px !important; color: var(--soluk) !important; }
 .bg-gorsel { height: 56px; display: flex; align-items: center; }
 .bg-yay { height: 56px; width: auto; max-width: 100%; }
@@ -537,6 +549,8 @@ a { color: var(--vurgu); }
 .hs .hs-on { fill: var(--yuzey); }                      /* öndeki bulut, arkasındaki güneşi ya da ayı örter */
 .ak .hs { color: var(--kart-ikinci); } .ak .hs .hs-on { fill: var(--kart); }
 .gk-durum { font-size: 12px; color: var(--ikinci); min-height: 32px; }
+.gk-belirsiz { font-weight: 500; color: var(--soluk); margin-right: 1px; }
+.gk-guven { color: var(--soluk); } .gk-guven.dusuk { color: var(--sari); }
 .gl { margin: 10px 2px 0; font-size: 13px; color: var(--soluk); }
 .lejant { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .lejant span { display: inline-flex; align-items: center; gap: 6px; }
@@ -606,6 +620,14 @@ a { color: var(--vurgu); }
 /* MapLibre kendi sınıfıyla kutuyu "relative" yapar; kutunun paneli doldurması için daha özgül bir kural gerekir */
 .uz-orta .uz-harita-kutu { position: absolute; inset: 0; }
 .uz-ust-secim { display: none; }
+.uz-perde { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; text-align: center;
+            background: color-mix(in srgb, var(--zemin) 55%, transparent); pointer-events: none; }
+.uz-perde b { font-family: var(--baslik); font-size: 17px; }
+.uz-perde small { color: var(--ikinci); font-size: 13px; max-width: 30ch; }
+.uz-perde-cubuk { width: 160px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--metin) 15%, transparent); position: relative; overflow: hidden; }
+.uz-perde-cubuk::after { content: ""; position: absolute; inset: 0; width: 40%; border-radius: inherit; background: var(--vurgu); animation: perde 1.3s ease-in-out infinite; }
+@keyframes perde { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .uz-perde-cubuk::after { animation: none; width: 100%; opacity: .5; } }
 .uz-bilgi { position: absolute; top: 12px; left: 12px; right: 60px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; z-index: 2; }
 .uz-bilgi span { background: var(--yuzey); border: 1px solid var(--cizgi); border-radius: 999px; padding: 5px 12px; font-size: 12.5px; box-shadow: var(--golge); }
 .uz-bilgi b { font-family: var(--mono); }
@@ -766,3 +788,27 @@ a { color: var(--vurgu); }
 /* başka sayfaya ya da bölüme götüren bağlantı: seçim çipiyle karışmasın */
 .baglanti { border: 0; background: none; padding: 6px 0; min-height: 36px; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--vurgu); cursor: pointer; text-align: left; }
 .baglanti:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Basit görünüm, geniş ekran: solda bugün, sağda ileriye bakış. 10 gün sağ sütunda telefondaki gibi dikey liste. */
+@media (min-width: 1101px) {
+  .bs-izgara { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(360px, 1fr); gap: 0 24px; align-items: start; }
+  .bs-sag .uyarilar { grid-template-columns: minmax(0, 1fr); }
+  .bs-sag .gk { display: block; background: var(--kart); border: 1px solid var(--kart-cizgi); border-radius: var(--r-buyuk); overflow: hidden; }
+  .bs-sag .gk li + li { border-top: 1px solid var(--kart-cizgi); }
+  .bs-sag .gk button { flex-direction: row; gap: 12px; padding: 8px 16px; min-height: 50px; text-align: left; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .bs-sag .gk button[aria-pressed="true"] { background: var(--yuzey2); box-shadow: inset 3px 0 0 var(--vurgu); }
+  .bs-sag .gk-ad { flex: none; width: 52px; }
+  .bs-sag .gk svg { flex: none; width: 26px; height: 26px; }
+  .bs-sag .gk-yagis { display: block; flex: none; width: 34px; font-size: 12px; font-weight: 600; color: var(--mavi); }
+  .bs-sag .gk-derece { flex: 1 1 auto; flex-direction: row; align-items: center; gap: 10px; min-width: 0; }
+  .bs-sag .gk-derece b { order: 0; flex: none; width: 34px; text-align: right; font-size: 17px; }
+  .bs-sag .gk-derece small { flex: none; width: 30px; text-align: right; }
+  .bs-sag .gk-cubuk { display: block; position: relative; flex: 1 1 auto; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--kart-metin) 12%, transparent); }
+  .bs-sag .gk-cubuk i { position: absolute; top: 0; bottom: 0; min-width: 6px; border-radius: 3px; background: var(--gk-cubuk, var(--kart-ikinci)); }
+  .bs-sag .gk li:first-child .gk-cubuk i { background: var(--vurgu); }
+  .bs-sag .gk-durum { display: none; }
+}
+
+/* veri ağdan alınamadığında (çevrimdışı ya da servis kesik) son kayıtlı tahminin gösterildiğini söyleyen şerit */
+.eski-serit { margin: 0 0 12px; padding: 9px 14px; border-radius: var(--r-orta); border: 1px solid var(--uy-serit-dikkat, rgba(241, 210, 78, .45));
+              background: var(--uy-zemin, rgba(241, 210, 78, .1)); box-shadow: inset 4px 0 0 var(--uy-serit-dikkat, transparent); font-size: 13.5px; }

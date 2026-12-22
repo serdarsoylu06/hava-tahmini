@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as kayit from "../kabuk/kayit";
 import { noktaOku, noktaYaz, yerOku, yerYaz } from "../ortak/url";
 import type { Anlik, Tablo } from "../veri/tipler";
-import { gorusAdi, gostergeler, gunesKonumu, gunEvresi, gunTuru, havaTuru, oneri, ozetCumle, ruzgarAdi, type Saat, saatler, sureYaz, uvDuzeyi } from "./metin";
+import { baskinPolen, gorusAdi, gostergeler, guvenDuzeyi, kaliteDuzeyi, polenDuzeyi, gunesKonumu, gunEvresi, gunTuru, havaTuru, karSiniri, mmYaz, oneri, ozetCumle, ruzgarAdi, type Saat, saatler, sureYaz, uvDuzeyi, yagisTuru } from "./metin";
 
 const saat = (i: number, ek: Partial<Saat> = {}): Saat => ({
   zaman: `2026-11-${14 + Math.floor((22 + i) / 24)}T${String((22 + i) % 24).padStart(2, "0")}:00`, sicaklik: 12, hissedilen: 11, ciy: 4,
@@ -32,7 +32,7 @@ describe("Basit mod metinleri", () => {
 
   it("özet: kuru hava", () => {
     expect(ozetCumle(dizi(36, (i) => ({ sicaklik: 12 - i * 0.2, gece: i < 9 }))))
-      .toBe("Önümüzdeki saatler kuru; en yüksek 12°. Gece sıcaklık 10°’ye iniyor (Paz 06:00).");
+      .toBe("Önümüzdeki 12 saat kuru, sıcaklık en çok 12°. Gece sıcaklık 10°’ye iniyor (Paz 06:00).");
   });
 
   it("özet: yağış, sis ve sert rüzgâr; en çok üç cümle", () => {
@@ -41,8 +41,8 @@ describe("Basit mod metinleri", () => {
   });
 
   it("özet: eksik veriyle çökmez", () => {
-    expect(ozetCumle(dizi(10, () => ({ sicaklik: null, olasilik: null, hamle: null, ciy: null, ruzgar: null, gece: false })))).toBe("Önümüzdeki saatler kuru.");
-    expect(ozetCumle([])).toBe("Önümüzdeki saatler kuru.");
+    expect(ozetCumle(dizi(10, () => ({ sicaklik: null, olasilik: null, hamle: null, ciy: null, ruzgar: null, gece: false })))).toBe("Önümüzdeki 12 saat kuru.");
+    expect(ozetCumle([])).toBe("Önümüzdeki 12 saat kuru.");
   });
 
   it("öneri: şemsiye, giyim, güneş kremi, rüzgâr", () => {
@@ -155,5 +155,43 @@ describe("Bugün şeridi", () => {
     expect(gunesKonumu("2026-11-15T21:00", "2026-11-15T07:13", "2026-11-15T17:07")).toBeNull();
     expect(gunesKonumu("2026-11-15T03:00", "2026-11-15T07:13", "2026-11-15T17:07")).toBeNull();
     expect(gunesKonumu("2026-11-15T12:00", null, null)).toBeNull();
+  });
+});
+
+describe("yağış türü, kar sınırı, güven", () => {
+  it("yağış türü hava kodu ve kardan", () => {
+    expect(yagisTuru(0, 0, 61)).toBeNull();
+    expect(yagisTuru(0.05, 0, 51)).toBeNull();
+    expect(yagisTuru(1.2, 0, 61)).toBe("yagmur");
+    expect(yagisTuru(1.2, 0.8, 73)).toBe("kar");
+    expect(yagisTuru(1.2, 0.3, 63)).toBe("karisik");
+    expect(yagisTuru(0.6, 0, 66)).toBe("donan");
+    expect(yagisTuru(0, 0.4, 71)).toBe("kar");
+  });
+  it("kar sınırı donma seviyesinin ~300 m altı, 100 m'ye yuvarlanır", () => {
+    expect([null, 150, 1640, 2310].map(karSiniri)).toEqual([null, 0, 1300, 2000]);
+  });
+  it("güven: 3 ve 5 °C eşikleri", () => {
+    expect([null, 0, 2.9, 3, 4.9, 5, 9].map(guvenDuzeyi)).toEqual([null, "yuksek", "yuksek", "orta", "orta", "dusuk", "dusuk"]);
+  });
+  it("mm yazısı", () => {
+    expect([0, 0.05, 0.4, 1, 2.35, 12.6].map(mmYaz)).toEqual(["", "", "0,4 mm", "1 mm", "2,4 mm", "13 mm"]);
+  });
+  it("özet cümle yağış miktarını ve düşük kar sınırını söyler", () => {
+    const s = dizi(36, (i) => ({ olasilik: i >= 2 && i < 8 ? 80 : 0, miktar: i >= 2 && i < 8 ? 1.5 : 0, donma: 1600 }));
+    expect(ozetCumle(s)).toContain("24 saatte yaklaşık 9 mm");
+    expect(ozetCumle(s)).toContain("Kar sınırı yaklaşık 1.300 m");
+  });
+});
+
+describe("hava kalitesi ve polen", () => {
+  it("Avrupa endeksi düzeyleri", () => {
+    expect([0, 19, 20, 45, 65, 85, 120].map((x) => kaliteDuzeyi(x).ad)).toEqual(["İyi", "İyi", "Makul", "Orta", "Kötü", "Çok kötü", "Son derece kötü"]);
+  });
+  it("polen düzeyi ve baskın tür", () => {
+    expect([0, 5, 20, 80, 200].map(polenDuzeyi)).toEqual(["yok", "düşük", "orta", "yüksek", "çok yüksek"]);
+    const t: Tablo = { zaman: ["a", "b"], sutun: { grass_pollen: [3, 12], birch_pollen: [40, null], olive_pollen: [0, 0] } };
+    expect(baskinPolen(t)).toEqual({ ad: "huş", tane: 40 });
+    expect(baskinPolen({ zaman: ["a"], sutun: { grass_pollen: [0] } })).toBeNull();
   });
 });

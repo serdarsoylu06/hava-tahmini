@@ -276,6 +276,23 @@ kendi çıktısıdır, yandaki CAPE ise profilden yeniden hesaplanır.
 - Radar: [RainViewer](https://www.rainviewer.com) · Uydu: [EUMETSAT](https://view.eumetsat.int) Meteosat
 - Yer listesi: [GeoNames](https://www.geonames.org) (CC BY 4.0)
 - Altlık haritalar: © OpenStreetMap katkıcıları, © CARTO
+- Hava kalitesi ve polen: [Open-Meteo Air Quality](https://open-meteo.com/en/docs/air-quality-api) (CAMS; polen
+  yalnızca Avrupa alanında, Türkiye bu alanın içinde)
+
+**Denenip eklenmeyenler (Aralık 2026):**
+- *Resmî uyarılar:* Meteoalarm beslemelerinde Türkiye yok; MGM'nin uyarı servisi tarayıcıdan okunmaya izin vermiyor
+  (CORS başlığı yok). Okumak için araya sunucu gerekir; uygulama sunucusuz kaldığı sürece uyarılar modelden çıkarılır,
+  bu da uyarı başlığında açıkça yazar ve MGM'ye bağlantı verilir.
+- *Yıldırım:* ücretsiz ve açık lisanslı, tarayıcıdan okunabilen bir kaynak bulunamadı.
+- *Bildirim:* uyarı çıkınca haber vermek için bir sunucunun düzenli denetim yapması gerekir; sunucusuz yapıyla
+  çelişir, ayrı bir karar konusu.
+
+## Çevrimdışı çalışma
+
+`public/sw.js` servis işçisi uygulamanın kendisini (sayfa, kod, stiller, yazı tipleri, yer listesi) saklar; internet
+yokken de açılır. Tahmin verisi burada saklanmaz: veri istemcisi onu tarayıcı veritabanında bir gün tutar ve ağ yoksa
+son kaydı gösterir; ekranın üstündeki şerit bunu söyler. Servis işçisi yalnızca yayındaki sürümde kaydolur
+(`npm run dev` sırasında değil). Sayfa açılışında önce ağa gidilir, böylece yeni sürüm gecikmeden gelir.
 
 ## Lisans
 
@@ -287,7 +304,8 @@ Neden GPL: harita katmanlarını çizen `@openmeteo/weather-map-layer` GPL-2.0 l
 dağıtıldığı için bütünün lisansı GPL-2.0 olmak zorunda.
 
 Pakete giren öteki kitaplıkların hepsi GPL-2.0 ile bağdaşan lisanslar taşır: React (MIT), MapLibre GL JS
-(BSD-3-Clause) ve bunların küçük bağımlılıkları (MIT, ISC, BSD, Unlicense). Denetlemek için:
+(BSD-3-Clause) ve bunların küçük bağımlılıkları (MIT, ISC, BSD, Unlicense). Yazı tipleri (Inter, Space Grotesk;
+`@fontsource-variable`) SIL Open Font License 1.1 ile gelir ve siteden sunulur; Google Fonts'a istek gitmez. Denetlemek için:
 `npm ls --omit=dev --all` çıktısındaki paketlerin `license` alanına bakılır.
 
 **Grafikler neden hazır kitaplıkla çizilmiyor:** ilk sürümde Apache ECharts kullanılıyordu. Özgür Yazılım Vakfı'nın

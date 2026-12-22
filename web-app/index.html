@@ -6,6 +6,14 @@
     <meta name="color-scheme" content="dark light" />
     <meta name="description" content="Hava tahminini okumayı kolaylaştıran, sade ve uzman modlu hava durumu uygulaması." />
     <title>HavaLabSS</title>
+    <!-- paylaşılan bağlantının önizleme kartı (mesajlaşma uygulamaları ve sosyal ağlar) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="HavaLabSS" />
+    <meta property="og:title" content="HavaLabSS · hava tahmini laboratuvarı" />
+    <meta property="og:description" content="Saat saat tahmin, harita, radar, model karşılaştırması ve tahminin ne kadar tuttuğu." />
+    <meta property="og:image" content="https://havalabss.soylu06.workers.dev/simge-512.png" />
+    <meta property="og:locale" content="tr_TR" />
+    <meta name="twitter:card" content="summary" />
     <!-- Elle seçilmiş tema, sayfa çizilmeden önce uygulanır (yanlış temanın bir an görünmesini önler); bkz. src/kabuk/tema.ts -->
     <script>try { var t = localStorage.getItem("havalab_tema"); if (t === "acik" || t === "koyu") document.documentElement.dataset.tema = t; } catch (e) {}</script>
     <!-- Ana ekrana eklenince: kendi simgesi, tam ekran açılış (adres çubuğu yok), üst çubuk temanın renginde -->
@@ -18,9 +26,6 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="HavaLabSS" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   </head>
   <body>
     <div id="kok"></div>

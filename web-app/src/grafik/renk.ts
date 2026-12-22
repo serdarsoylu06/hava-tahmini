@@ -15,6 +15,8 @@ const KOYU_KARSILIK: Readonly<Record<string, string>> = {
   "#B8860B": "#E3B341",   // sarı eşik
   "#C8621A": "#F0A060",   // turuncu eşik
   "#8A8F2A": "#C9CF5A",   // sarı-yeşil eşik
+  "#8FA9BD": "#DCE8F0",   // kar
+  "#6E8FA8": "#B4CBDD",   // karla karışık
 };
 
 /** Bir serinin ekranda kullanılacak rengi: açık temada kendisi, koyu temada karşılığı. */

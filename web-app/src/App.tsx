@@ -7,6 +7,7 @@ import { Serit } from "./kabuk/Serit";
 import { Iskelet } from "./sayfa/ortak";
 import { SIRADAKI, TEMA_ADI, temaSec, useTema } from "./kabuk/tema";
 import { noktaOku, noktaYaz, type Secim, sonSecimCoz, VARSAYILAN_YER, yerOku, yerYaz } from "./ortak/url";
+import { mesafeKm } from "./ortak/cografya";
 import { aramaEtiketi, aramaKonumu, konumKaydi, noktaKonumu, oner, type YerlesimDosyasi, type Yerlesimler, yerlesimleriKur } from "./ortak/yerler";
 import { depoOlustur } from "./veri/depo";
 import { donem, donemEtiketi, tazelik } from "./veri/donem";
@@ -16,7 +17,11 @@ import { anlikSicakliklar, type KisaAnlik, tahmin, yerAra } from "./veri/openMet
 import type { AramaSonucu, Konum, Tahmin } from "./veri/tipler";
 
 // Harita kitaplıkları (MapLibre ve ızgara okuyucu) yalnızca Uzman mod açılınca iner; Basit mod onları beklemez.
-const Uzman = lazy(() => import("./uzman/Uzman").then((m) => ({ default: m.Uzman })));
+const uzmanKodu = () => import("./uzman/Uzman");
+const Uzman = lazy(() => uzmanKodu().then((m) => ({ default: m.Uzman })));
+/** Uzman görünümün kodu (harita kitaplığıyla ~1,2 MB) düğmeye dokunmadan önce, imleç ya da odak üstüne gelince istenir. */
+let uzmanIstendi = false;
+const uzmanOnYukle = () => { if (!uzmanIstendi) { uzmanIstendi = true; void uzmanKodu().catch(() => { uzmanIstendi = false; }); } };
 const Analiz = lazy(() => import("./uzman/AnalizPaneli").then((m) => ({ default: m.Analiz })));
 const Iklim = lazy(() => import("./sayfa/Iklim").then((m) => ({ default: m.Iklim })));
 const Canli = lazy(() => import("./sayfa/Canli").then((m) => ({ default: m.Canli })));
@@ -148,6 +153,10 @@ export function App() {
       if (secim.tur === "nokta") {
         const kayitli = kayit.bul(kayit.oku(depo), secim.lat, secim.lon);
         konum = noktaKonumu(yerlesimler, secim.lat, secim.lon, kayitli?.ad, kayitli ? "Kayıtlı nokta" : secim.bolge ?? "Seçilen nokta");
+        // bağlantıyla gelen nokta bir yerleşimin üstündeyse ("Giresun") genel "Seçilen nokta" yerine yerleşimin bölgesi yazılır
+        const yerlesim = !kayitli && !secim.bolge
+          ? [...yerlesimler.values()].find((y) => y.ad === konum.ad && mesafeKm(y.enlem, y.boylam, konum.lat, konum.lon) < 3) : undefined;
+        if (yerlesim) konum = { ...konum, bolge: konumKaydi(yerlesim).bolge };
         if (gecerli) setSecenekler([]);
       } else {
         const listede = yerlesimler.get(secim.etiket);
@@ -228,6 +237,7 @@ export function App() {
   const { alindi, sonraki } = tazelik();
   return (
     <div className={["sar", mod === "uzman" && sayfa === "harita" && "uzman-acik", mod === "uzman" && "alt-cubuklu"].filter(Boolean).join(" ")}>
+      <a className="atla" href="#icerik">İçeriğe geç</a>
       <header className="ust">
         <h1 className="logo">
           <i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 1 0 6.5 19z" /></svg></i>
@@ -263,7 +273,8 @@ export function App() {
               <rect x="4" y="3.5" width="16" height="17" rx="3.5" /><path d="M8.5 9h7M8.5 13h7M8.5 17h3.5" />
             </svg>
           </button>
-          <button type="button" aria-pressed={mod === "uzman"} onClick={() => modSec("uzman")} title="Uzman görünüm" aria-label="Uzman görünüm">
+          <button type="button" aria-pressed={mod === "uzman"} onClick={() => modSec("uzman")} title="Uzman görünüm" aria-label="Uzman görünüm"
+                  onPointerEnter={uzmanOnYukle} onFocus={uzmanOnYukle}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z" /><path d="M9 4v13.5M15 6.5V20" />
             </svg>
@@ -283,7 +294,12 @@ export function App() {
         </div>
       </header>
       {tost && <p className="tost" role="status">{tost}</p>}
-      {ipucuAcik && (
+      {eski && hazir && (
+        <p className="eski-serit" role="status">
+          {navigator.onLine ? "Güncel veri alınamadı" : "İnternet bağlantısı yok"}: {donemEtiketi(hazir.tahmin.bilgi.donem)} dönemine ait son kayıtlı tahmin gösteriliyor. Bağlantı gelince kendiliğinden yenilenir.
+        </p>
+      )}
+      {ipucuAcik && hazir && (
         <aside className="yz ipucu" aria-label="Simgelerin anlamı">
           <ul>
             <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="3.5" /><path d="M8.5 9h7M8.5 13h7M8.5 17h3.5" /></svg>Basit görünüm: özet</li>
@@ -316,7 +332,7 @@ export function App() {
         </div>
       )}
 
-      <main aria-busy={durumu.tur === "yukleniyor" || gecis}>
+      <main id="icerik" tabIndex={-1} aria-busy={durumu.tur === "yukleniyor" || gecis}>
         {gecis && hazir && <p className="cipler" role="status">Yeni konumun verisi indiriliyor…</p>}
         {durumu.tur === "yukleniyor" && <Iskelet tur={mod === "basit" ? "basit" : "harita"} />}
         {durumu.tur === "hata" && (
@@ -333,7 +349,7 @@ export function App() {
           </div>
         )}
         {hazir && mod === "basit" && (
-          <Basit key={`${hazir.konum.lat},${hazir.konum.lon}`} konum={hazir.konum} tahmin={hazir.tahmin} kayitli={Boolean(kayitli)} kaydet={kaydet} />
+          <Basit key={`${hazir.konum.lat},${hazir.konum.lon}`} istemci={istemci} konum={hazir.konum} tahmin={hazir.tahmin} kayitli={Boolean(kayitli)} kaydet={kaydet} />
         )}
         {hazir && mod === "uzman" && sayfa !== "harita" && (
           <Suspense fallback={<Iskelet tur="sayfa" mesaj="Sayfa yükleniyor…" />}>

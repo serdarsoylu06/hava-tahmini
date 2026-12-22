@@ -9,6 +9,10 @@ export const FC = "https://api.open-meteo.com/v1/forecast";
 export const ENS = "https://ensemble-api.open-meteo.com/v1/ensemble";
 export const GEO = "https://geocoding-api.open-meteo.com/v1/search";
 export const DENIZ = "https://marine-api.open-meteo.com/v1/marine";
+export const HAVA_KALITESI = "https://air-quality-api.open-meteo.com/v1/air-quality";
+/** Hava kalitesi (Avrupa endeksi, ince ve kaba toz) ve polen türleri. Kaynak CAMS; polen yalnızca Avrupa alanında
+ * verilir, Türkiye bu alanın içindedir. */
+export const KALITE_SAATLIK = "european_aqi,pm2_5,pm10,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen";
 const META = (model: string) => `https://api.open-meteo.com/data/${model}/static/meta.json`;
 
 export const SEVIYELER = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200] as const;
@@ -131,4 +135,12 @@ export async function anlikSicakliklar(istemci: Istemci, noktalar: readonly { la
                                              current: "temperature_2m,weather_code,is_day", timezone: "auto" });
   apiHatasiMi(veri);
   return cokluAnlikAyikla(veri, noktalar.length);
+}
+
+/** Önümüzdeki iki günün saatlik hava kalitesi ve poleni. Alınamazsa hata verir; çağıran isteğe bağlı gösterir. */
+export async function havaKalitesi(istemci: Istemci, k: Konum, an: Date = new Date()): Promise<Tablo> {
+  const { veri } = await istemci.getir(HAVA_KALITESI, { latitude: k.lat, longitude: k.lon, hourly: KALITE_SAATLIK, forecast_days: 2, timezone: k.tz });
+  const js = bosDegil(veri);
+  if (!nesneMi(js)) throw new VeriHatasi("bicim", "Yanıt beklenen biçimde değil", "hava kalitesi yanıtı nesne değil");
+  return simdiden(tabloDogrula(js.hourly), simdikiSaat(typeof js.timezone === "string" ? js.timezone : k.tz, an));
 }

@@ -15,6 +15,8 @@ export interface Katman {
   bak: string[];
   /** Deniz katmanı: hava modelinin değil, deniz modellerinin ızgara alanlarından okunur. */
   deniz?: boolean;
+  /** Üst seviye katmanı (Streamlit sürümünde yok): seçim listelerinde ayrı grupta durur. */
+  ust?: boolean;
 }
 
 export const KATMANLAR: readonly Katman[] = [
@@ -78,4 +80,24 @@ export const DENIZ_KATMANLARI: readonly Katman[] = [
     ] },
 ];
 
-export const TUM_KATMANLAR: readonly Katman[] = [...KATMANLAR, ...DENIZ_KATMANLARI];
+/** Üst seviye katmanları: Streamlit sürümünde yoktur. Yalnızca ızgara dosyasında bu seviyeleri yayımlayan modellerde
+ * (ör. ECMWF IFS) seçilebilir; öteki modellerde düğme kapalı kalır. */
+export const UST_KATMANLARI: readonly Katman[] = [
+  { kod: "jet", ad: "250 hPa rüzgâr: jet akımı (~10 km)", degisken: "wind_speed_250hPa", birim: "km/s", ust: true,
+    izo: { degisken: "geopotential_height_250hPa", aralik: 120, ad: "250 hPa yüksekliği (m)" }, oklar: false,
+    bak: [
+      "**Renkler** yaklaşık 10 km'deki rüzgâr hızıdır. En hızlı kuşak **jet akımı**dır; alçak basınç sistemlerini doğudan batıya değil, batıdan doğuya sürükleyen yol budur.",
+      "Jetin **çıkış bölgesinin sol tarafı** ve **giriş bölgesinin sağ tarafı** havanın yükseldiği yerlerdir: yerde alçak basıncın derinleşmesi ve yağış buralarda beklenir.",
+      "Jet Türkiye'nin güneyine indiğinde soğuk hava kütleleri de güneye sarkar; kuzeye çekildiğinde sıcak ve durgun hava gelir.",
+      "Renk cetveli 40 m/s (~145 km/s) üstünü tek renkle gösterir; jet çekirdeğinin gerçek hızı daha yüksek olabilir.",
+    ] },
+  { kod: "nem700", ad: "700 hPa nem (~3 km)", degisken: "relative_humidity_700hPa", birim: "%", ust: true,
+    izo: { degisken: "geopotential_height_700hPa", aralik: 30, ad: "700 hPa yüksekliği (m)" }, oklar: false,
+    bak: [
+      "**Renkler** yaklaşık 3 km'deki bağıl nemdir. Orta seviye **%70 üstü** nemli alanlar yağış veren bulut sistemlerinin gövdesidir.",
+      "Cepheler boyunca uzanan **nemli bantlar** ile arkalarındaki **kuru giriş** (kuru hava dili) çoğu zaman uydu görüntüsündeki bulut sınırıyla örtüşür.",
+      "Yerde yüksek nem varken bu seviye **kuruysa** sağanaklar kısa ömürlü olur; ikisi birden nemliyse yağış uzun ve yaygın sürer.",
+    ] },
+];
+
+export const TUM_KATMANLAR: readonly Katman[] = [...KATMANLAR, ...UST_KATMANLARI, ...DENIZ_KATMANLARI];

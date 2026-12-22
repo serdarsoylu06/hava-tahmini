@@ -64,6 +64,10 @@ export interface Saat {
   basinc: Deger;
   kod: Deger;
   gece: boolean;
+  /** Yağış miktarı (mm, kar dahil su karşılığı); kar (cm); donma seviyesi (m). Eski kayıtlarda olmayabilir. */
+  miktar?: Deger;
+  kar?: Deger;
+  donma?: Deger;
 }
 
 /** Tablonun `bas` sırasından başlayan `adet` saati. */
@@ -73,9 +77,41 @@ export function saatler(t: Tablo, bas: number, adet: number): Saat[] {
   for (let i = Math.max(bas, 0); i < Math.min(bas + adet, t.zaman.length); i++) {
     sonuc.push({ zaman: t.zaman[i]!, sicaklik: s("temperature_2m", i), hissedilen: s("apparent_temperature", i), ciy: s("dew_point_2m", i),
                  olasilik: s("precipitation_probability", i), ruzgar: s("wind_speed_10m", i), hamle: s("wind_gusts_10m", i),
-                 basinc: s("pressure_msl", i), kod: s("weather_code", i), gece: s("is_day", i) === 0 });
+                 basinc: s("pressure_msl", i), kod: s("weather_code", i), gece: s("is_day", i) === 0,
+                 miktar: s("precipitation", i), kar: s("snowfall", i), donma: s("freezing_level_height", i) });
   }
   return sonuc;
+}
+
+export type YagisTuru = "yagmur" | "kar" | "karisik" | "donan";
+export const YAGIS_ADI: Readonly<Record<YagisTuru, string>> = { yagmur: "yağmur", kar: "kar", karisik: "karla karışık", donan: "donan yağmur" };
+const DONAN_KOD = [56, 57, 66, 67];
+
+/** Bir saatin yağış türü: hava kodu donan yağmur diyorsa donan; kar yağıyorsa ve kod yağmur/sağanaksa karla karışık;
+ * yalnızca kar varsa kar; öteki yağış yağmurdur. Yağış yoksa (0,1 mm altı) null. */
+export function yagisTuru(miktar: Deger | undefined, kar: Deger | undefined, kod: Deger | undefined): YagisTuru | null {
+  if ((miktar ?? 0) < 0.1 && (kar ?? 0) <= 0) return null;
+  if (kod != null && DONAN_KOD.includes(kod)) return "donan";
+  if ((kar ?? 0) > 0) return kod != null && !KAR_KOD.includes(kod) && kod >= 51 && kod < 95 ? "karisik" : "kar";
+  return "yagmur";
+}
+
+/** Kar sınırı (m): kar genellikle donma seviyesinin ~300 m altına kadar erimeden iner. 100 m'ye yuvarlanır. */
+export function karSiniri(donma: Deger | undefined): number | null {
+  return donma == null ? null : Math.max(0, Math.round((donma - 300) / 100) * 100);
+}
+
+/** Ansambl üyelerinin günlük en yüksek sıcaklıkta %10–%90 ayrışması (°C) → tahmin güveni. Eşik 5 °C, uyarılardaki
+ * "Belirsizlik artıyor" ile aynı. */
+export type Guven = "yuksek" | "orta" | "dusuk";
+export function guvenDuzeyi(ayrisma: Deger | undefined): Guven | null {
+  return ayrisma == null ? null : ayrisma < 3 ? "yuksek" : ayrisma < 5 ? "orta" : "dusuk";
+}
+
+const toplam = (v: readonly (Deger | undefined)[]) => v.reduce<number>((t, x) => t + (x ?? 0), 0);
+/** "4 mm", "0,4 mm"; 0,1 mm altı boş. */
+export function mmYaz(x: number): string {
+  return x < 0.1 ? "" : x < 10 ? `${x.toFixed(1).replace(".", ",").replace(",0", "")} mm` : `${Math.round(x)} mm`;
 }
 
 const enBuyuk = (v: readonly Deger[]) => v.reduce<number | null>((m, x) => (x != null && (m === null || x > m) ? x : m), null);
@@ -88,9 +124,13 @@ export function ozetCumle(s: readonly Saat[]): string {
   const yag = s.findIndex((x) => (x.olasilik ?? 0) >= 50);
   if (yag < 0) {
     const pMax = enBuyuk(s.slice(0, 12).map((x) => x.olasilik)), tMax = enBuyuk(s.slice(0, 12).map((x) => x.sicaklik));
-    c.push(`Önümüzdeki saatler ${(pMax ?? 0) < 20 ? "kuru" : "yer yer yağış olasılıklı"}${tMax === null ? "" : `; en yüksek ${yuv(tMax)}°`}.`);
+    c.push(`Önümüzdeki 12 saat ${(pMax ?? 0) < 20 ? "kuru" : "yer yer yağış olasılıklı"}${tMax === null ? "" : `, sıcaklık en çok ${yuv(tMax)}°`}.`);
   } else {
-    c.push(`${gunSaat(s[yag]!.zaman)} civarında yağış olasılığı %${yuv(enBuyuk(s.map((x) => x.olasilik))!)}’e çıkıyor.`);
+    const mm = mmYaz(toplam(s.slice(0, 24).map((x) => x.miktar)));
+    c.push(`${gunSaat(s[yag]!.zaman)} civarında yağış olasılığı %${yuv(enBuyuk(s.map((x) => x.olasilik))!)}’e çıkıyor${mm ? `; 24 saatte yaklaşık ${mm}` : ""}.`);
+    // yağış varken kar sınırı düşükse (2.000 m altı) yüksek kesimler için kar notu
+    const sinir = karSiniri(s[yag]!.donma);
+    if (sinir != null && sinir < 2000) c.push(sinir <= 100 ? "Yağış kar olarak düşebilir." : `Kar sınırı yaklaşık ${sinir.toLocaleString("tr-TR")} m; yükseklerde kar.`);
   }
   const ilkGece = s.findIndex((x) => x.gece);
   let enSoguk: Saat | null = null;
@@ -187,4 +227,27 @@ export function gunesKonumu(simdi: string, dogus: string | null, batis: string |
   if (!dogus || !batis) return null;
   const s = dakika(simdi), d = dakika(dogus), b = dakika(batis);
   return s < d || s > b || b <= d ? null : (s - d) / (b - d);
+}
+
+/** Avrupa hava kalitesi endeksi (EAQI) düzeyleri: 20'şer basamak. */
+export function kaliteDuzeyi(aqi: number): { ad: string; seviye: "iyi" | "orta" | "dikkat" | "tehlike" } {
+  return aqi < 20 ? { ad: "İyi", seviye: "iyi" } : aqi < 40 ? { ad: "Makul", seviye: "iyi" } : aqi < 60 ? { ad: "Orta", seviye: "orta" }
+    : aqi < 80 ? { ad: "Kötü", seviye: "dikkat" } : aqi < 100 ? { ad: "Çok kötü", seviye: "tehlike" } : { ad: "Son derece kötü", seviye: "tehlike" };
+}
+
+export const POLEN_ADI: Readonly<Record<string, string>> = {
+  alder_pollen: "kızılağaç", birch_pollen: "huş", grass_pollen: "çimen", mugwort_pollen: "pelin", olive_pollen: "zeytin", ragweed_pollen: "kanarya otu",
+};
+/** Bir polen türünün düzeyi (tane/m³). Eşikler türden türe değişir; burada alerjisi olanlar için yaygın kullanılan
+ * kaba sınırlar: 10 altı düşük, 50 altı orta, 150 altı yüksek, üstü çok yüksek. */
+export function polenDuzeyi(tane: number): "yok" | "düşük" | "orta" | "yüksek" | "çok yüksek" {
+  return tane < 1 ? "yok" : tane < 10 ? "düşük" : tane < 50 ? "orta" : tane < 150 ? "yüksek" : "çok yüksek";
+}
+/** Önümüzdeki 24 saatte en yoğun polen türü ve en yüksek değeri; hiç polen yoksa null. */
+export function baskinPolen(t: Tablo, saat = 24): { ad: string; tane: number } | null {
+  let en: { ad: string; tane: number } | null = null;
+  for (const [ad, ad_tr] of Object.entries(POLEN_ADI)) {
+    for (const v of (t.sutun[ad] ?? []).slice(0, saat)) if (v != null && v >= 1 && (en === null || v > en.tane)) en = { ad: ad_tr, tane: v };
+  }
+  return en;
 }

@@ -159,7 +159,10 @@ export function Cizelge({ n, paneller: hamPaneller, bant = false, xEtiket, dikey
   const paneller = useMemo<readonly Panel[]>(() => (koyu ? hamPaneller.map((p) => ({
     ...p,
     esik: p.esik?.map((e) => ({ ...e, renk: ekranRengi(e.renk, true) })),
-    seriler: p.seriler.map((s): Seri => (s.tur === "serit" ? s : { ...s, renk: ekranRengi(s.renk, true) })),
+    // çubuk başına renkler (ör. yağış türü) de koyu karşılığına çevrilir
+    seriler: p.seriler.map((s): Seri => (s.tur === "serit" ? s : s.tur === "cubuk" && s.renkler
+      ? { ...s, renk: ekranRengi(s.renk, true), renkler: s.renkler.map((r) => (r ? ekranRengi(r, true) : r)) }
+      : { ...s, renk: ekranRengi(s.renk, true) })),
   })) : hamPaneller), [hamPaneller, koyu]);
   const alan = useRef<HTMLDivElement>(null), kok = useRef<HTMLDivElement>(null), kutu = useRef<HTMLDivElement>(null);
   const [genislik, setGenislik] = useState(0);

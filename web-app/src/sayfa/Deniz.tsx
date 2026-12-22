@@ -7,6 +7,7 @@ import { araliklar, eksenAraligi } from "../grafik/olcek";
 import { ay as ayEvresi, balikGostergesi, denizVerisi, enYakinDeniz, guvenlik, pencereler, SEVIYE_AD, SEVIYE_RENK } from "../hesap/deniz";
 import { kerteriz, YON8, yonAdi } from "../ortak/cografya";
 import { ilkEnBuyuk, ortalama } from "../ortak/dizi";
+import { bofor, knot } from "../ortak/sayi";
 import { GUNLER, gunYaz, haftaGunu, saatEkle, saatFarki, zamanYaz } from "../ortak/zaman";
 import { simdiden, simdikiSaat, tahmin as tahminGetir } from "../veri/openMeteo";
 import type { Deger, GunlukTablo, Tablo } from "../veri/tipler";
@@ -116,7 +117,9 @@ function Icerik({ d, hava, gunluk, denizYonu }: { d: Tablo; hava: Tablo; gunluk:
         <Olcut baslik="Şu an" deger={SEVIYE_AD[h.seviye]} aciklama="Küçük tekneler (~7 m altı) için dalga, hamle, görüş ve fırtına ölçütlerinin en kötüsü." />
         <Olcut baslik="Dalga" deger={`${sayi(h.dalga[0], 1)} m`} ek={`periyot ${sayi(h.periyot[0])} sn`} aciklama="Belirgin dalga yüksekliği: en yüksek üçte bir dalganın ortalaması." />
         <Olcut baslik="Su sıcaklığı" deger={`${sayi(su0, 1)} °C`} ek={su0 != null && suSon != null ? `${isaretli(suSon - su0)} °C dönem sonunda` : undefined} />
-        <Olcut baslik="Rüzgâr" deger={`${sayi(h.ruzgar[0])} km/s`} ek={`hamle ${sayi(h.hamle[0])} · ${h.yon[0] == null ? "—" : yonAdi(h.yon[0])}`} />
+        {/* denizde rüzgâr bofor ve knot ile konuşulur; km/s ve hamle yanında durur */}
+        <Olcut baslik="Rüzgâr" deger={h.ruzgar[0] == null ? "—" : `${bofor(h.ruzgar[0])} bofor`}
+               ek={h.ruzgar[0] == null ? undefined : `${Math.round(knot(h.ruzgar[0]))} knot · ${sayi(h.ruzgar[0])} km/s · hamle ${sayi(h.hamle[0])} · ${h.yon[0] == null ? "—" : yonAdi(h.yon[0])}`} />
         <Olcut baslik="Akıntı" deger={`${sayi(h.akinti[0], 1)} km/s`} aciklama="Yüzey akıntısının hızı. Model çözünürlüğü kıyıya yakın yerel akıntıları (boğazlar, burunlar) tam yakalayamaz." />
         <Olcut baslik="Ay" deger={`${h.ay.simge} ${h.ay.ad}`} ek={`%${sayi(h.ay.aydinlanma)} aydınlık`} />
       </dl>
