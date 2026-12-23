@@ -7,7 +7,7 @@ import { Bolum, BolumCubugu, SayfaBasligi } from "./ortak";
 type Hedef = "basit" | "harita" | "dogrulama";
 
 const ADIMLAR: readonly { baslik: string; metin: string; nerede: string; hedef: Hedef }[] = [
-  { baslik: "Önce uyarılara bak", metin: "“Nelere dikkat etmeli?” kartları, tahmin verisinde eşik aşan olayları listeler. Kırmızı = tehlike, sarı = dikkat, mavi = bilgi.", nerede: "Basit mod", hedef: "basit" },
+  { baslik: "Önce uyarılara bak", metin: "Özet ekranındaki “Dikkat” listesi, tahmin verisinde eşik aşan olayları sıralar. Soldaki çizgi kırmızıysa tehlike, sarıysa dikkat, maviyse bilgi.", nerede: "Özet", hedef: "basit" },
   { baslik: "Basıncın eğilimini izle", metin: "Basınç düşüyorsa sistem yaklaşıyor, yükseliyorsa hava açıyor demektir. Değerden çok değişim hızı önemlidir.", nerede: "Harita ve analiz → Meteogram", hedef: "harita" },
   { baslik: "Modeller anlaşıyor mu?", metin: "Farklı merkezlerin modelleri aynı şeyi söylüyorsa güven yüksektir. Ayrıştıkları tarihi not et.", nerede: "Harita ve analiz → Modeller", hedef: "harita" },
   { baslik: "Senaryolara bak", metin: "Tek sayıya değil, senaryolara bak: 3–4 günden sonrası için ansambl bandı tek tahminden daha dürüsttür. “%30 yağış” yağmayacak demek değildir.", nerede: "Harita ve analiz → Ansambl", hedef: "harita" },

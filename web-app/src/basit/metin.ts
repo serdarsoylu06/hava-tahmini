@@ -164,46 +164,66 @@ export function oneri(a: Anlik, s: readonly Saat[]): string {
   return `${m.charAt(0).toLocaleUpperCase("tr")}${m.slice(1)}.`;
 }
 
-/** Bir göstergenin ekranda ve ekran okuyucuda görünen hâli. */
-export interface Gosterge {
+/** Rüzgârın estiği yön (16'lı pusula kısaltması) → "…dan/…den" hâli, sekiz ana yöne yuvarlanmış. */
+const YON_DAN: Readonly<Record<string, string>> = {
+  K: "kuzeyden", KKD: "kuzeyden", KD: "kuzeydoğudan", DKD: "doğudan", D: "doğudan", DGD: "doğudan", GD: "güneydoğudan", GGD: "güneyden",
+  G: "güneyden", GGB: "güneyden", GB: "güneybatıdan", BGB: "batıdan", B: "batıdan", BKB: "batıdan", KB: "kuzeybatıdan", KKB: "kuzeyden",
+};
+
+/** Basit görünümün olgu ızgarasındaki bir satır: simge, ad, büyük değer ve kısa açıklama. */
+export interface Olgu {
   ad: string;
-  aciklama: string;
-  /** Göstergenin ortasındaki kısa değer. */
+  /** Büyük yazılan değer, birimiyle ("8 km/s", "%46", "Yok"). */
   deger: string;
+  /** Değerin altındaki kısa açıklama. */
+  ek: string;
+  simge: "yagis" | "ruzgar" | "nem" | "basinc" | "kalite" | "kar";
   /** Ekran okuyucu için tam cümle. */
   sesli: string;
-  tur: "halka" | "yarim";
-  /** 0–1 */
-  oran: number;
-  renk: string;
 }
 
 const yaz = (x: Deger | undefined) => (x == null ? "—" : String(yuv(x)));
 
-/** Basit modun dört göstergesi: yağış, rüzgâr, nem, basınç. `s`: şu andan başlayan saatler,
- * `basinc3SaatOnce`: üç saat önceki basınç (eğilim için). */
-export function gostergeler(a: Anlik, s: readonly Saat[], basinc3SaatOnce: Deger): Gosterge[] {
-  const d = a.deger;
-  const pMax = enBuyuk(s.map((x) => x.olasilik)), pSaat = s.find((x) => x.olasilik === pMax);
+/** Olgu ızgarasının dört temel satırı: yağış, rüzgâr, nem, basınç. `s`: şu andan başlayan (en az 24) saat,
+ * `basinc3SaatOnce`: üç saat önceki basınç (eğilim için). Halka göstergelerin yerini aldı: halkaların ölçeği
+ * (1020 hPa neyin yüzdesi?) bir şey anlatmıyordu. */
+export function olgular(a: Anlik, s: readonly Saat[], basinc3SaatOnce: Deger): Olgu[] {
+  const d = a.deger, s24 = s.slice(0, 24);
+  const pMax = enBuyuk(s24.map((x) => x.olasilik)), pSaat = s24.find((x) => x.olasilik === pMax);
+  const mm = mmYaz(toplam(s24.map((x) => x.miktar))), karCm = toplam(s24.map((x) => x.kar));
   const w = d.wind_speed_10m, nem = d.relative_humidity_2m, basinc = d.pressure_msl;
   const fark = d.temperature_2m != null && d.dew_point_2m != null ? d.temperature_2m - d.dew_point_2m : null;
   const egilim = basinc != null && basinc3SaatOnce != null ? basinc - basinc3SaatOnce : null;
+  const yon = d.wind_direction_10m == null ? null : YON_DAN[yonAdi(d.wind_direction_10m)] ?? null;
   return [
-    { ad: "Yağış", tur: "halka", renk: "#8FC1E8", oran: (pMax ?? 0) / 100, deger: pMax === null ? "—" : `%${yuv(pMax)}`,
-      aciklama: pMax === null ? "Yağış olasılığı verisi yok" : pMax < 20 ? "Önümüzdeki 24 saat kuru görünüyor"
-        : `En yüksek olasılık saat ${pSaat!.zaman.slice(11, 16)} civarında`,
-      sesli: pMax === null ? "Yağış olasılığı bilinmiyor" : `Önümüzdeki 24 saatte yağış olasılığı en çok yüzde ${yuv(pMax)}` },
-    { ad: "Rüzgâr", tur: "yarim", renk: "#F1D24E", oran: (w ?? 0) / 60, deger: yaz(w),
-      aciklama: w == null ? "Rüzgâr verisi yok" : `km/s · ${ruzgarAdi(w)}${d.wind_direction_10m == null ? "" : `, ${yonAdi(d.wind_direction_10m)} yönünden`}`,
-      sesli: w == null ? "Rüzgâr bilinmiyor" : `Rüzgâr saatte ${yuv(w)} kilometre` },
-    { ad: "Nem", tur: "halka", renk: "#C6E066", oran: (nem ?? 0) / 100, deger: nem == null ? "—" : `%${yuv(nem)}`,
-      aciklama: nem == null ? "Nem verisi yok" : fark !== null && fark <= 2 ? "Hava çok nemli; sis olabilir" : nem >= 70 ? "Nemli" : nem <= 35 ? "Kuru" : "Rahat",
+    { ad: "Yağış", simge: "yagis", deger: pMax === null ? "—" : pMax < 20 ? "Yok" : `%${yuv(pMax)}`,
+      ek: pMax === null ? "olasılık verisi yok" : pMax < 20 ? "24 saat kuru"
+        : `en çok ${pSaat!.zaman.slice(11, 16)} civarı${mm ? `, ${mm}` : ""}${karCm >= 0.5 ? `, ${karCm.toFixed(1).replace(".", ",")} cm kar` : ""}`,
+      sesli: pMax === null ? "Yağış olasılığı bilinmiyor" : pMax < 20 ? "Önümüzdeki 24 saat kuru" : `Önümüzdeki 24 saatte yağış olasılığı en çok yüzde ${yuv(pMax)}${mm ? `, toplam ${mm}` : ""}` },
+    { ad: "Rüzgâr", simge: "ruzgar", deger: w == null ? "—" : `${yuv(w)} km/s`,
+      ek: w == null ? "veri yok" : `${yon ? `${yon}, ` : ""}${ruzgarAdi(w).toLocaleLowerCase("tr")}`,
+      sesli: w == null ? "Rüzgâr bilinmiyor" : `Rüzgâr saatte ${yuv(w)} kilometre${yon ? `, ${yon}` : ""}` },
+    { ad: "Nem", simge: "nem", deger: nem == null ? "—" : `%${yuv(nem)}`,
+      ek: nem == null ? "veri yok" : fark !== null && fark <= 2 ? "çok nemli, sis olabilir" : nem >= 70 ? "nemli" : nem <= 35 ? "kuru" : "rahat",
       sesli: nem == null ? "Nem bilinmiyor" : `Nem yüzde ${yuv(nem)}` },
-    { ad: "Basınç", tur: "yarim", renk: "#8CBF5A", oran: basinc == null ? 0 : (basinc - 980) / 60, deger: yaz(basinc),
-      aciklama: basinc == null ? "Basınç verisi yok" : egilim === null ? "hPa"
-        : `hPa · ${egilim <= -1 ? "düşüyor, hava bozabilir" : egilim >= 1 ? "yükseliyor, hava açabilir" : "durağan"}`,
+    { ad: "Basınç", simge: "basinc", deger: basinc == null ? "—" : `${yaz(basinc)} hPa`,
+      ek: basinc == null ? "veri yok" : egilim === null ? "deniz seviyesinde"
+        : egilim <= -1 ? "düşüyor, hava bozabilir" : egilim >= 1 ? "yükseliyor, hava açabilir" : "durağan",
       sesli: basinc == null ? "Basınç bilinmiyor" : `Basınç ${yuv(basinc)} hektopaskal` },
   ];
+}
+
+/** Gökyüzü şeridinin bir saatlik diliminin türü: hava kodundan. Kar kodları ve karla karışık yağış kar, öteki
+ * yağışlar (çisenti, sağanak, fırtına) yağmur sayılır. Kod yoksa null (dilim boş çizilir). */
+export type GokTuru = "acik" | "parcali" | "kapali" | "sis" | "yagmur" | "kar";
+export const GOK_ADI: Readonly<Record<GokTuru, string>> = { acik: "açık", parcali: "parçalı", kapali: "kapalı", sis: "sis", yagmur: "yağmur", kar: "kar" };
+export function gokTuru(kod: Deger | undefined, miktar?: Deger, kar?: Deger): GokTuru | null {
+  if (kod == null) return null;
+  const tur = yagisTuru(miktar, kar, kod);
+  if (KAR_KOD.includes(kod) || tur === "kar" || tur === "karisik") return "kar";
+  if (kod >= 51) return "yagmur";
+  if (kod === 45 || kod === 48) return "sis";
+  return kod === 3 ? "kapali" : kod === 2 ? "parcali" : "acik";
 }
 
 /** UV indeksinin adı (Dünya Sağlık Örgütü basamakları). */

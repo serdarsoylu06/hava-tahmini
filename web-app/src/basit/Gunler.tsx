@@ -35,7 +35,7 @@ export function Gunler({ gunluk, secili, sec, guven }: { gunluk: GunlukTablo; se
                       aria-label={`${i === 0 ? "Bugün, gün boyu" : GUN_UZUN[haftaGunu(g)]}: ${dr}${pp >= 20 ? `, yağış olasılığı yüzde ${Math.round(pp)}${mm ? `, ${mm}` : ""}` : ""}${gv ? `, tahmin güveni ${GUVEN_ADI[gv]}` : ""}, en yüksek ${yuv(s("temperature_2m_max", i))}, en düşük ${yuv(s("temperature_2m_min", i))} derece. Saatlerini göster.`}>
                 <span className="gk-ad">{ad}<small>{i === 0 ? "gün boyu" : `${g.slice(8, 10)}.${g.slice(5, 7)}`}</small></span>
                 <HavaSimgesi kod={kod} boy={34} />
-                <span className="gk-yagis">{pp >= 20 ? `%${Math.round(pp)}` : ""}</span>
+                <span className="gk-yagis">{pp >= 20 && <>%{Math.round(pp)}{mm && <small>{mm}</small>}</>}</span>
                 <span className="gk-derece">
                   <small>{yuv(mn)}°</small>
                   <span className="gk-cubuk" aria-hidden="true">
@@ -49,7 +49,7 @@ export function Gunler({ gunluk, secili, sec, guven }: { gunluk: GunlukTablo; se
           );
         })}
       </ol>
-      <p className="gl">Kalın sayı günün en yüksek, soluk sayı en düşük sıcaklığı.{guven && guven.size > 0 && " ~ işareti: ansambl üyeleri o gün 5 °C'den fazla ayrışıyor, tek sayıya değil aralığa güven."} Bir güne dokun: saatleri yukarıda açılır.</p>
+      <p className="gl">Kalın sayı günün en yüksek, soluk sayı en düşük sıcaklığı; mavi yazı yağış olasılığı ve miktarı.{guven && guven.size > 0 && " ~ işareti: ansambl üyeleri o gün 5 °C'den fazla ayrışıyor, tek sayıya değil aralığa güven."} Bir güne dokun: saatleri yukarıdaki şeritte açılır.</p>
     </>
   );
 }

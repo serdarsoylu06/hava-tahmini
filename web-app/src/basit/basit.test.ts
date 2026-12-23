@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as kayit from "../kabuk/kayit";
 import { noktaOku, noktaYaz, yerOku, yerYaz } from "../ortak/url";
 import type { Anlik, Tablo } from "../veri/tipler";
-import { baskinPolen, gorusAdi, gostergeler, guvenDuzeyi, kaliteDuzeyi, polenDuzeyi, gunesKonumu, gunEvresi, gunTuru, havaTuru, karSiniri, mmYaz, oneri, ozetCumle, ruzgarAdi, type Saat, saatler, sureYaz, uvDuzeyi, yagisTuru } from "./metin";
+import { baskinPolen, gokTuru, gorusAdi, guvenDuzeyi, kaliteDuzeyi, polenDuzeyi, gunesKonumu, gunEvresi, gunTuru, havaTuru, karSiniri, mmYaz, olgular, oneri, ozetCumle, ruzgarAdi, type Saat, saatler, sureYaz, uvDuzeyi, yagisTuru } from "./metin";
 
 const saat = (i: number, ek: Partial<Saat> = {}): Saat => ({
   zaman: `2026-11-${14 + Math.floor((22 + i) / 24)}T${String((22 + i) % 24).padStart(2, "0")}:00`, sicaklik: 12, hissedilen: 11, ciy: 4,
@@ -55,25 +55,35 @@ describe("Basit mod metinleri", () => {
     expect(oneri(anlik({ apparent_temperature: 21 }), dizi(24))).toBe("Hava giyim açısından rahat.");
   });
 
-  it("göstergeler: yağış, rüzgâr, nem, basınç düz dille", () => {
-    const g = gostergeler(anlik({ temperature_2m: 13, dew_point_2m: 8, relative_humidity_2m: 69, wind_speed_10m: 7, wind_direction_10m: 225, pressure_msl: 1021 }),
-                          dizi(24, (i) => ({ olasilik: i === 6 ? 58 : 5 })), 1022.4);
-    expect(g.map((x) => [x.ad, x.deger, x.aciklama])).toEqual([
-      ["Yağış", "%58", "En yüksek olasılık saat 04:00 civarında"],
-      ["Rüzgâr", "7", "km/s · Hafif esinti, GB yönünden"],
-      ["Nem", "%69", "Rahat"],
-      ["Basınç", "1021", "hPa · düşüyor, hava bozabilir"],
+  it("olgular: yağış, rüzgâr, nem, basınç düz dille", () => {
+    const g = olgular(anlik({ temperature_2m: 13, dew_point_2m: 8, relative_humidity_2m: 69, wind_speed_10m: 7, wind_direction_10m: 225, pressure_msl: 1021 }),
+                      dizi(24, (i) => ({ olasilik: i === 6 ? 58 : 5, miktar: i === 6 ? 1.4 : 0 })), 1022.4);
+    expect(g.map((x) => [x.ad, x.deger, x.ek])).toEqual([
+      ["Yağış", "%58", "en çok 04:00 civarı, 1,4 mm"],
+      ["Rüzgâr", "7 km/s", "güneybatıdan, hafif esinti"],
+      ["Nem", "%69", "rahat"],
+      ["Basınç", "1021 hPa", "düşüyor, hava bozabilir"],
     ]);
-    expect(g[0]!.oran).toBeCloseTo(0.58);
     expect(g.every((x) => x.sesli.length > 0)).toBe(true);
+    // olasılık %20 altındaysa "Yok": tek tük saatlik %15 kullanıcıya yağış diye gösterilmez
+    expect(olgular(anlik({}), dizi(24, (i) => ({ olasilik: i === 3 ? 15 : 0 })), null)[0]!.deger).toBe("Yok");
   });
 
-  it("göstergeler: eksik veri 0 gibi gösterilmez", () => {
-    const g = gostergeler(anlik({}), dizi(24, () => ({ olasilik: null })), null);
+  it("olgular: eksik veri 0 gibi gösterilmez", () => {
+    const g = olgular(anlik({}), dizi(24, () => ({ olasilik: null })), null);
     expect(g.map((x) => x.deger)).toEqual(["—", "—", "—", "—"]);
-    expect(g.map((x) => x.aciklama)).toEqual(["Yağış olasılığı verisi yok", "Rüzgâr verisi yok", "Nem verisi yok", "Basınç verisi yok"]);
-    const kuru = gostergeler(anlik({ temperature_2m: 13, dew_point_2m: 12, relative_humidity_2m: 95, pressure_msl: 1015 }), dizi(24), 1015.2);
-    expect(kuru.map((x) => x.aciklama)).toEqual(["Önümüzdeki 24 saat kuru görünüyor", "Rüzgâr verisi yok", "Hava çok nemli; sis olabilir", "hPa · durağan"]);
+    expect(g.map((x) => x.ek)).toEqual(["olasılık verisi yok", "veri yok", "veri yok", "veri yok"]);
+    const kuru = olgular(anlik({ temperature_2m: 13, dew_point_2m: 12, relative_humidity_2m: 95, pressure_msl: 1015 }), dizi(24), 1015.2);
+    expect(kuru.map((x) => x.ek)).toEqual(["24 saat kuru", "veri yok", "çok nemli, sis olabilir", "durağan"]);
+  });
+
+  it("gökyüzü şeridi: hava kodundan dilim türü", () => {
+    expect([0, 1, 2, 3, 45, 48, 51, 61, 80, 95, 71, 86].map((k) => gokTuru(k)))
+      .toEqual(["acik", "acik", "parcali", "kapali", "sis", "sis", "yagmur", "yagmur", "yagmur", "yagmur", "kar", "kar"]);
+    expect(gokTuru(null)).toBeNull();
+    // yağmur kodu ama kar da yağıyorsa (karla karışık) kar dilimi
+    expect(gokTuru(63, 2, 0.4)).toBe("kar");
+    expect(gokTuru(63, 2, 0)).toBe("yagmur");
   });
 
   it("saatler: tablodan dilim alır, eksik sütun ve taşan aralıkta çökmez", () => {

@@ -1,6 +1,8 @@
 /** Uzman mod: harita merkezli analiz ekranı. Masaüstünde sol kontrol paneli, ortada harita, sağda analiz paneli;
  * telefonda tam genişlikte harita ve sürüklenebilir alt panel. */
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { GokBandi } from "../basit/GokSeridi";
+import { gokTuru, saatler } from "../basit/metin";
 import { useKoyuTema } from "../kabuk/tema";
 import { GUNLER, haftaGunu, yerelSaat } from "../ortak/zaman";
 import type { Istemci } from "../veri/istemci";
@@ -66,6 +68,14 @@ export function Uzman({ istemci, konum, tahmin, noktaSec, analiz }: UzmanOzellik
   const [haritaHatasi, setHaritaHatasi] = useState("");
   const [dokunulan, setDokunulan] = useState<{ lat: number; lon: number; deger: number | null } | null>(null);
   const [yukseklik, setYukseklik] = useState<(typeof YUKSEKLIKLER)[number]>("kapali");
+  /** Telefondaki model ve katman sayfası açık mı? */
+  const [ayarAcik, setAyarAcik] = useState(false);
+  useEffect(() => {
+    if (!ayarAcik) return;
+    const tus = (e: KeyboardEvent) => { if (e.key === "Escape") setAyarAcik(false); };
+    document.addEventListener("keydown", tus);
+    return () => document.removeEventListener("keydown", tus);
+  }, [ayarAcik]);
 
   const katman = KATMANLAR.find((k) => k.kod === katmanKodu) ?? KATMANLAR[0]!;
   const deniz = Boolean(katman.deniz);
@@ -161,38 +171,79 @@ export function Uzman({ istemci, konum, tahmin, noktaSec, analiz }: UzmanOzellik
   const inceSecenegi = Boolean(m.ince) && !deniz && !katman.degisken.endsWith("hPa");
   /** Katman şu an yüklü alanlarda var mı? Öteki türün (hava/deniz) alanları yüklü olmadığından onlar seçilebilir sayılır. */
   const katmanVar = (k: (typeof KATMANLAR)[number]) => alanlar.tur !== "hazir" || Boolean(k.deniz) !== deniz || alanSec(metalar, k.degisken) !== null;
+
+  // zaman çubuğundaki gökyüzü bandı: haritanın her zaman adımı için seçili yerin nokta tahmininden gökyüzü türü
+  // (harita alanından değil; band yalnızca "o saatte burada hava nasıl" sorusunu yanıtlar)
+  const bant = useMemo(() => {
+    const { saatlik } = tahmin, yer = new Map(saatlik.zaman.map((z, i) => [z, i]));
+    const kod = saatlik.sutun.weather_code ?? [], gun = saatlik.sutun.is_day ?? [], mm = saatlik.sutun.precipitation ?? [], kar = saatlik.sutun.snowfall ?? [];
+    const dilimler = zamanlar.map((utc) => {
+      const yerel = yerelSaat(new Date(utc), tahmin.tz), i = yer.get(`${yerel.slice(0, 13)}:00`);
+      return { zaman: yerel, tur: i === undefined ? null : gokTuru(kod[i], mm[i], kar[i]), gece: i !== undefined && gun[i] === 0 };
+    });
+    return { dilimler, simdi: alan && zamanlar.length ? enYakinZaman(alan, new Date()) : null };
+  }, [zamanlar, alan, tahmin]);
+
+  // telefonda kapalı analiz panelinin tutamacında dört sayı: bugünün sıcaklık aralığı, 24 saatlik yağış, en kuvvetli
+  // hamle ve son üç saatteki basınç değişimi
+  const ozet = useMemo(() => {
+    const { saatlik, gunluk, anlik } = tahmin, bas = saatlik.zaman.findIndex((z) => z >= `${anlik.zaman.slice(0, 13)}:00`);
+    const s24 = bas < 0 ? [] : saatler(saatlik, bas, 24);
+    const yuv = (x: number | null | undefined) => (x == null ? "—" : String(Math.round(x)).replace("-", "−"));
+    const mm = s24.reduce((t, x) => t + (x.miktar ?? 0), 0);
+    const hamleler = s24.map((x) => x.hamle).filter((x): x is number => x != null);
+    const p0 = saatlik.sutun.pressure_msl?.[bas] ?? null, p3 = saatlik.sutun.pressure_msl?.[bas - 3] ?? null;
+    const fark = p0 != null && p3 != null ? Math.round(p0 - p3) : null;
+    return [
+      ["Bugün", `${yuv(gunluk.sutun.temperature_2m_max?.[0])}°/${yuv(gunluk.sutun.temperature_2m_min?.[0])}°`],
+      ["24 saat", `${mm.toFixed(1).replace(".", ",")} mm`],
+      ["Hamle", hamleler.length ? `${Math.round(Math.max(...hamleler))} km/s` : "—"],
+      ["Basınç 3 sa", fark == null ? "—" : `${fark > 0 ? "+" : fark < 0 ? "−" : "±"}${Math.abs(fark)} hPa`],
+    ] as const;
+  }, [tahmin]);
+
+  /** Model ve katman seçimi: masaüstünde sol panel, telefonda alt sayfa aynı parçayı kullanır. */
+  const ayarlar = (yer: "sol" | "sayfa") => (
+    <>
+      <h2>Model</h2>
+      <div className="anahtar tam uz-secim" role="group" aria-label="Tahmin modeli">
+        {(Object.keys(MODELLER) as ModelKodu[]).map((k) => (
+          <button key={k} type="button" aria-pressed={model === k} onClick={() => modelSec(k)}>{MODELLER[k].ad}</button>
+        ))}
+      </div>
+      <p className="uz-not" title={kaynakBilgisi ? `${kaynakBilgisi.ad}, ızgara ${kaynakBilgisi.cozunurluk}` : `${m.kurum}, ızgara ${inceKullaniliyor ? m.ince!.cozunurluk : m.cozunurluk}`}>
+        Izgara {kaynakBilgisi ? kaynakBilgisi.cozunurluk : inceKullaniliyor ? m.ince!.cozunurluk : m.cozunurluk}{alan && <>, koşu <b>{kosuYaz(alan.kosu)}</b></>}
+        {kaynakBilgisi && <>, kaynak {kaynakBilgisi.ad}</>}
+      </p>
+      {inceSecenegi && m.ince && (
+        <label className="uz-ince">
+          <input type="checkbox" checked={ince} onChange={(e) => inceSec(e.target.checked)} />
+          <span>Ayrıntılı ızgara ({m.ince.cozunurluk})<small>Yalnızca yüzeyde; her adım 15–40 sn sürer.</small></span>
+        </label>
+      )}
+
+      <h2>Katman</h2>
+      <div className="uz-katmanlar" role="group" aria-label="Harita katmanı">
+        {KATMANLAR.map((k) => {
+          const var_ = katmanVar(k);
+          return (
+            <Fragment key={k.kod}>
+              {k.kod === ILK_UST && <span className="uz-grup">Üst seviye</span>}
+              {k.kod === ILK_DENIZ && <span className="uz-grup">Deniz</span>}
+              <button type="button" aria-pressed={katman.kod === k.kod} disabled={!var_}
+                      onClick={() => { katmanSec(k.kod); if (yer === "sayfa") setAyarAcik(false); }}
+                      title={var_ ? undefined : `${m.ad} bu katmanı yayımlamıyor`}>{k.ad}</button>
+            </Fragment>
+          );
+        })}
+      </div>
+    </>
+  );
+
   return (
     <div className="uz">
       <aside className="yz uz-sol" aria-label="Harita ayarları">
-        <h2>Model</h2>
-        <div className="anahtar tam uz-secim" role="group" aria-label="Tahmin modeli">
-          {(Object.keys(MODELLER) as ModelKodu[]).map((k) => (
-            <button key={k} type="button" aria-pressed={model === k} onClick={() => modelSec(k)}>{MODELLER[k].ad}</button>
-          ))}
-        </div>
-        <p className="uz-not">{kaynakBilgisi ? <>Bu katmanın kaynağı: <b>{kaynakBilgisi.ad}</b> · ızgara {kaynakBilgisi.cozunurluk}</>
-          : <>{m.kurum} · ızgara {inceKullaniliyor ? m.ince!.cozunurluk : m.cozunurluk}</>}{alan && <> · koşu <b>{kosuYaz(alan.kosu)}</b></>}</p>
-        {inceSecenegi && m.ince && (
-          <label className="uz-ince">
-            <input type="checkbox" checked={ince} onChange={(e) => inceSec(e.target.checked)} />
-            <span>Ayrıntılı ızgara ({m.ince.cozunurluk})<small>Yalnızca yüzey katmanlarında. Her zaman adımının yüklenmesi 15–40 saniye sürer.</small></span>
-          </label>
-        )}
-
-        <h2>Katman</h2>
-        <div className="uz-katmanlar" role="group" aria-label="Harita katmanı">
-          {KATMANLAR.map((k) => {
-            const var_ = katmanVar(k);
-            return (
-              <Fragment key={k.kod}>
-                {k.kod === ILK_UST && <span className="uz-grup">Üst seviye</span>}
-                {k.kod === ILK_DENIZ && <span className="uz-grup">Deniz</span>}
-                <button type="button" aria-pressed={katman.kod === k.kod} disabled={!var_} onClick={() => katmanSec(k.kod)}
-                        title={var_ ? undefined : `${m.ad} bu katmanı yayımlamıyor`}>{k.ad}</button>
-              </Fragment>
-            );
-          })}
-        </div>
+        {ayarlar("sol")}
         <Lejant degisken={katman.degisken} koyu={koyu} birim={katman.birim} />
         {katman.izo && <p className="uz-not">Çizgiler: {katman.izo.ad}, {katman.izo.aralik} birimde bir.{katman.oklar && " Oklar: 10 m rüzgârı."}</p>}
 
@@ -225,34 +276,24 @@ export function Uzman({ istemci, konum, tahmin, noktaSec, analiz }: UzmanOzellik
             </label>
           )}
         </div>
-        <div className="uz-ust-secim">
-          <label><span className="gizli">Model</span>
-            {/* ayrıntılı ızgara ayrı düğme değil, modelin ikinci seçeneği: katman adına yer kalır */}
-            <select value={inceSecenegi && ince ? `${model}+ince` : model}
-                    onChange={(e) => {
-                      const [k, ek] = e.target.value.split("+") as [ModelKodu, string | undefined];
-                      if (k !== model) modelSec(k);
-                      if (ek === "ince") inceSec(true); else if (MODELLER[k].ince && ince) inceSec(false);
-                    }}>
-              {(Object.keys(MODELLER) as ModelKodu[]).map((k) => {
-                const i = MODELLER[k].ince;
-                return (
-                  <Fragment key={k}>
-                    <option value={k}>{MODELLER[k].ad}</option>
-                    {i && !deniz && !katman.degisken.endsWith("hPa") && <option value={`${k}+ince`}>{MODELLER[k].ad.split(" ")[0]} · {i.cozunurluk.replace("≈", "")}</option>}
-                  </Fragment>
-                );
-              })}
-            </select>
-          </label>
-          <label><span className="gizli">Katman</span>
-            <select value={katman.kod} onChange={(e) => katmanSec(e.target.value)}>
-              <optgroup label="Hava">{KATMANLAR.filter((k) => !k.deniz && !k.ust).map((k) => <option key={k.kod} value={k.kod} disabled={!katmanVar(k)}>{k.ad}</option>)}</optgroup>
-              <optgroup label="Üst seviye">{KATMANLAR.filter((k) => k.ust).map((k) => <option key={k.kod} value={k.kod} disabled={!katmanVar(k)}>{k.ad}</option>)}</optgroup>
-              <optgroup label="Deniz">{KATMANLAR.filter((k) => k.deniz).map((k) => <option key={k.kod} value={k.kod} disabled={!katmanVar(k)}>{k.ad}</option>)}</optgroup>
-            </select>
-          </label>
-        </div>
+        {/* telefon: model ve katman tek düğmede; dokununca alttan ayar sayfası açılır */}
+        <button type="button" className="uz-ust-secim" aria-expanded={ayarAcik} aria-controls="uz-ayar-sayfasi" onClick={() => setAyarAcik(true)}>
+          <b>{katman.ad}</b><span>{kaynakAdi}{inceKullaniliyor ? " · ayrıntılı" : ""}</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+        {ayarAcik && (
+          <div className="uz-ayar-ortu" onPointerDown={(e) => { if (e.target === e.currentTarget) setAyarAcik(false); }}>
+            <div className="uz-ayar-sayfasi" id="uz-ayar-sayfasi" role="dialog" aria-modal="true" aria-label="Model ve katman">
+              <div className="uz-ayar-bas">
+                <h2>Model ve katman</h2>
+                <button type="button" className="dugme" onClick={() => setAyarAcik(false)} aria-label="Kapat">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                </button>
+              </div>
+              {ayarlar("sayfa")}
+            </div>
+          </div>
+        )}
 
         <Harita koyu={koyu} ortme={ortme} konum={konum} kaynak={kaynak} yukleniyor={yukleniyorBildir} hata={setHaritaHatasi}
                 nokta={(lat, lon, deger) => { setDokunulan({ lat, lon, deger }); noktaSec(lat, lon); }} />
@@ -277,36 +318,39 @@ export function Uzman({ istemci, konum, tahmin, noktaSec, analiz }: UzmanOzellik
         </div>
 
         <div className="uz-alt">
-          <div className="uz-lejant-dar"><Lejant degisken={katman.degisken} koyu={koyu} birim={katman.birim} /></div>
           <div className="uz-zaman" role="group" aria-label="Tahmin zamanı">
-            <button type="button" className="dugme uz-oynat" onClick={() => {
-                      // başlarken eski hata mesajı silinir (yoksa oynatma hemen dururdu); sondaysa baştan başlar
-                      if (!oynuyor) { setHaritaHatasi(""); if (sira >= zamanlar.length - 1 && zamanlar[0]) setSeciliZaman(zamanlar[0]); }
-                      setOynuyor((o) => !o);
-                    }}
-                    disabled={!alan || zamanlar.length < 2} aria-pressed={oynuyor} aria-label={oynuyor ? "Oynatmayı durdur" : "Zamanı oynat"} title={oynuyor ? "Durdur" : "Oynat: adımlar sırayla yüklenir"}>
-              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">{oynuyor ? <path d="M2 1h3.5v12H2zM8.5 1H12v12H8.5z" fill="currentColor" /> : <path d="M3 1l10 6-10 6z" fill="currentColor" />}</svg>
-            </button>
-            <button type="button" className="dugme" onClick={() => { setOynuyor(false); adimAt(-1); }} disabled={!alan || sira <= 0} aria-label="Önceki zaman adımı">‹</button>
-            <div className="uz-zaman-orta">
+            <div className="uz-zaman-ust">
+              <button type="button" className="dugme uz-oynat" onClick={() => {
+                        // başlarken eski hata mesajı silinir (yoksa oynatma hemen dururdu); sondaysa baştan başlar
+                        if (!oynuyor) { setHaritaHatasi(""); if (sira >= zamanlar.length - 1 && zamanlar[0]) setSeciliZaman(zamanlar[0]); }
+                        setOynuyor((o) => !o);
+                      }}
+                      disabled={!alan || zamanlar.length < 2} aria-pressed={oynuyor} aria-label={oynuyor ? "Oynatmayı durdur" : "Zamanı oynat"} title={oynuyor ? "Durdur" : "Oynat: adımlar sırayla yüklenir"}>
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">{oynuyor ? <path d="M2 1h3.5v12H2zM8.5 1H12v12H8.5z" fill="currentColor" /> : <path d="M3 1l10 6-10 6z" fill="currentColor" />}</svg>
+              </button>
+              <button type="button" className="dugme uz-adim" onClick={() => { setOynuyor(false); adimAt(-1); }} disabled={!alan || sira <= 0} aria-label="Önceki zaman adımı">‹</button>
               <div className="uz-zaman-yazi">
                 {alan && gecerli
-                  ? <><b>{yerelYaz(gecerli, tahmin.tz)}</b><span> · {ufukSaati(alan, gecerli) >= 0 ? "+" : ""}{ufukSaati(alan, gecerli)} sa · {kaynakAdi} koşusu {kosuYaz(alan.kosu)}</span></>
+                  ? <><b>{yerelYaz(gecerli, tahmin.tz)}</b><span>{ufukSaati(alan, gecerli) >= 0 ? "+" : ""}{ufukSaati(alan, gecerli)} sa, {kaynakAdi} koşusu {kosuYaz(alan.kosu)}</span></>
                   : <span>Zaman çizelgesi hazırlanıyor…</span>}
               </div>
-              <input type="range" min={0} max={Math.max(zamanlar.length - 1, 0)} value={sira} disabled={!alan}
-                     onChange={(e) => { setOynuyor(false); const t = zamanlar[Number(e.target.value)]; if (t) setSeciliZaman(t); }}
-                     aria-label="Tahmin zamanı" aria-valuetext={gecerli ? yerelYaz(gecerli, tahmin.tz) : undefined} />
+              <button type="button" className="dugme uz-adim" onClick={() => { setOynuyor(false); adimAt(1); }} disabled={!alan || sira >= zamanlar.length - 1} aria-label="Sonraki zaman adımı">›</button>
+              <div className="uz-zaman-lejant"><Lejant degisken={katman.degisken} koyu={koyu} birim={katman.birim} /></div>
             </div>
-            <button type="button" className="dugme" onClick={() => { setOynuyor(false); adimAt(1); }} disabled={!alan || sira >= zamanlar.length - 1} aria-label="Sonraki zaman adımı">›</button>
-            <button type="button" className="cip" onClick={() => { setOynuyor(false); setSeciliZaman(null); }} disabled={seciliZaman === null}>Şimdi</button>
+            <GokBandi dilimler={bant.dilimler} simdi={bant.simdi} secili={zamanlar.length ? sira : null}
+                      simdiyeDon={seciliZaman === null ? undefined : () => { setOynuyor(false); setSeciliZaman(null); }}
+                      cocuk={<input type="range" className="gb-kaydirici" min={0} max={Math.max(zamanlar.length - 1, 0)} value={sira} disabled={!alan}
+                                    onChange={(e) => { setOynuyor(false); const t = zamanlar[Number(e.target.value)]; if (t) setSeciliZaman(t); }}
+                                    aria-label="Tahmin zamanı" aria-valuetext={gecerli ? yerelYaz(gecerli, tahmin.tz) : undefined} />} />
           </div>
         </div>
       </div>
 
       <aside className="yz uz-sag" data-yukseklik={yukseklik} aria-label="Seçili konumun analizi">
         <button type="button" className="uz-tutamac" {...tutamac} aria-label="Analiz panelini büyüt ya da küçült" aria-expanded={yukseklik !== "kapali"}>
-          <i aria-hidden="true" /><span>{konum.ad} · analiz</span>
+          <i aria-hidden="true" />
+          <span className="uz-tut-sayilar" aria-hidden="true">{ozet.map(([ad, deger]) => <span key={ad}><small>{ad}</small>{deger}</span>)}</span>
+          <span className="gizli">{konum.ad} analizi: {ozet.map(([ad, deger]) => `${ad} ${deger}`).join(", ")}</span>
         </button>
         <div className="uz-sag-ic">{analiz(model)}</div>
       </aside>

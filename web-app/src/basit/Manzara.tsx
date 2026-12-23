@@ -2,7 +2,6 @@
  * şimşek canlandırılır. Streamlit sürümündeki `tasarim.manzara`nın ve Bento sayfasındakinin karşılığı. */
 import { type CSSProperties, type ReactNode, useMemo } from "react";
 import { durum } from "../ortak/hava";
-import { GUNLER, haftaGunu } from "../ortak/zaman";
 import type { Anlik, Konum } from "../veri/tipler";
 import { type GunEvresi, gunEvresi, havaTuru } from "./metin";
 
@@ -36,26 +35,22 @@ function camYolu(r: () => number, taban: number, boy: number, adim: number, sap:
   return `${yol}M0 ${taban + sap}H1200V440H0Z`;
 }
 
-const yuv = (x: number | null | undefined) => (x == null ? "—" : String(Math.round(x)));
+const yuv = (x: number | null | undefined) => (x == null ? "—" : String(Math.round(x)).replace("-", "−"));
 
 export interface ManzaraOzellik {
   konum: Konum;
   anlik: Anlik;
   enYuksek: number | null;
   enDusuk: number | null;
-  /** Tahminin yapıldığı rakım (m): kıyı ile yayla arasındaki farkı göstermek için. */
-  rakim?: number | null;
   gunDogumu: string | null;
   gunBatimi: string | null;
   ozet: string;
   oneri: string;
-  kayitli: boolean;
-  kaydet: () => void;
-  /** Kartın altında, ormanın üstünde gösterilecek içerik (göstergeler buraya gelir). */
-  alt?: ReactNode;
 }
 
-export function Manzara({ konum, anlik, enYuksek, enDusuk, rakim = null, gunDogumu, gunBatimi, ozet, oneri, kayitli, kaydet, alt }: ManzaraOzellik) {
+/** Manzara tek mesaj taşır: sıcaklık, şu anki durum, iki-üç cümlelik anlatım ve giysi önerisi. Yer adı, tarih ve
+ * kaydet düğmesi kartın üstündeki başlıktadır (Basit.tsx); olgular (rüzgâr, nem…) kartın yanında ya da altında. */
+export function Manzara({ konum, anlik, enYuksek, enDusuk, gunDogumu, gunBatimi, ozet, oneri }: ManzaraOzellik) {
   const d = anlik.deger, t0 = anlik.zaman;
   const tur = havaTuru(d.weather_code ?? null);
   const evre = gunEvresi(t0, gunDogumu, gunBatimi);
@@ -120,26 +115,25 @@ export function Manzara({ konum, anlik, enYuksek, enDusuk, rakim = null, gunDogu
         <rect x="0" y="0" width="1200" height="440" fill="#0A1418" opacity={KARANLIK[evre]} />
       </svg>
       <div className="mz-katman" aria-hidden="true" style={{ ["--yagmur-x" as string]: `${sahne.yagmurEgim}px` }}>{sahne.parca}<div className="mz-ortu" /></div>
-      <button type="button" className="mz-kaydet" aria-pressed={kayitli} onClick={kaydet}
-              title={kayitli ? "Kayıtlı yerlerden çıkar" : "Bu yeri kaydet"} aria-label={kayitli ? "Kayıtlı yerlerden çıkar" : "Bu yeri kaydet"}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-          <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z" />
-        </svg>
-      </button>
       <div className="mz-icerik">
         <h2 className="gizli">Şu anki hava</h2>
-        <p className="mz-yer">{[konum.ad, konum.bolge].filter(Boolean).join(", ")}{rakim != null && ` · ${Math.round(rakim)} m`} · {GUNLER[haftaGunu(t0)]} {t0.slice(8, 10)}.{t0.slice(5, 7)}, saat {t0.slice(11, 16)}</p>
         <div className="mz-ust">
           <div className="mz-sicak">{yuv(d.temperature_2m)}°</div>
           <div className="mz-yan">
-            <div className="mz-durum"><span className="mz-simdi">Şu an</span> {durum(d.weather_code).toLocaleLowerCase("tr")}</div>
-            <div className="mz-ek">Hissedilen {yuv(d.apparent_temperature)}° · bugün en yüksek {yuv(enYuksek)}°, en düşük {yuv(enDusuk)}°</div>
+            <p className="mz-durum">{durum(d.weather_code)}</p>
+            <p className="mz-ek">Hissedilen {yuv(d.apparent_temperature)}°. Bugün {yuv(enDusuk)}° ile {yuv(enYuksek)}° arası.</p>
           </div>
         </div>
         {ozet && <p className="mz-not">{ozet}</p>}
-        {oneri && <p className="mz-oneri"><b>Öneri:</b> {oneri}</p>}
+        {oneri && (
+          <p className="mz-oneri">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M8 3 4 6v14h5V10M16 3l4 3v14h-5V10M8 3l4 4 4-4" />
+            </svg>
+            <span><span className="gizli">Öneri: </span>{oneri}</span>
+          </p>
+        )}
       </div>
-      {alt && <div className="mz-alt">{alt}</div>}
     </section>
   );
 }

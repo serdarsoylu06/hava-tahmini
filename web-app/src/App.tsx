@@ -1,11 +1,11 @@
 /** Uygulama kabuğu: konum seçimi (arama, cihaz konumu, kayıtlı yerler, adres satırı), mod geçişi ve veri yükleme.
  * Basit ve Uzman modlar aynı veri katmanını ve aynı konumu paylaşır. */
-import { type FormEvent, type KeyboardEvent, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type KeyboardEvent, lazy, type RefObject, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Basit } from "./basit/Basit";
 import * as kayit from "./kabuk/kayit";
 import { Serit } from "./kabuk/Serit";
 import { Iskelet } from "./sayfa/ortak";
-import { SIRADAKI, TEMA_ADI, temaSec, useTema } from "./kabuk/tema";
+import { type TemaSecimi, temaSec, useTema } from "./kabuk/tema";
 import { noktaOku, noktaYaz, type Secim, sonSecimCoz, VARSAYILAN_YER, yerOku, yerYaz } from "./ortak/url";
 import { mesafeKm } from "./ortak/cografya";
 import { aramaEtiketi, aramaKonumu, konumKaydi, noktaKonumu, oner, type YerlesimDosyasi, type Yerlesimler, yerlesimleriKur } from "./ortak/yerler";
@@ -42,8 +42,10 @@ const SAYFA_SIMGESI: Readonly<Record<(typeof SAYFALAR)[number][0], string>> = {
   deniz: "M3 8c2 0 2 1.5 4.5 1.5S10 8 12 8s2 1.5 4.5 1.5S19 8 21 8M3 13c2 0 2 1.5 4.5 1.5S10 13 12 13s2 1.5 4.5 1.5S19 13 21 13M3 18c2 0 2 1.5 4.5 1.5S10 18 12 18s2 1.5 4.5 1.5S19 18 21 18",
   ogren: "M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20",
 };
+/** Telefonun alt çubuğunda yer almayan, "Daha fazla" penceresinden açılan sayfalar. Masaüstünde yedisi de görünür. */
+const IKINCIL: ReadonlySet<string> = new Set(["iklim", "deniz", "ogren"]);
 const PAYLAS_SIMGESI = "M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7";
-const IPUCU_ANAHTARI = "havalab_ipucu";
+const IPUCU_ANAHTARI = "havalab_ipucu2";
 type Sayfa = (typeof SAYFALAR)[number][0];
 const adrestenSayfa = (): Sayfa => {
   const s = new URLSearchParams(location.search).get("sayfa");
@@ -250,47 +252,26 @@ export function App() {
           </button>
           <KayitliYerler noktalar={noktalar} konumAdi={hazir?.konum.ad ?? null} kayitliAd={kayitli?.ad ?? null} kaydet={kaydet}
                          git={(n) => sec({ tur: "nokta", lat: n.lat, lon: n.lon })} cikar={(ad) => setNoktalar(kayit.sil(depo, noktalar, ad))} />
-          {hazir && (
-            <span className="konum-bilgi">
-              {Math.abs(hazir.konum.lat).toFixed(2).replace(".", ",")}° {hazir.konum.lat >= 0 ? "K" : "G"}, {Math.abs(hazir.konum.lon).toFixed(2).replace(".", ",")}° {hazir.konum.lon >= 0 ? "D" : "B"}
-              {hazir.tahmin.rakim != null && ` · ${Math.round(hazir.tahmin.rakim)} m`} · {hazir.tahmin.tz}
+          {hazir && mod === "uzman" && (
+            <span className="ust-yer" title={`${Math.abs(hazir.konum.lat).toFixed(2).replace(".", ",")}° ${hazir.konum.lat >= 0 ? "K" : "G"}, ${Math.abs(hazir.konum.lon).toFixed(2).replace(".", ",")}° ${hazir.konum.lon >= 0 ? "D" : "B"}${hazir.tahmin.rakim != null ? `, ${Math.round(hazir.tahmin.rakim)} m` : ""}`}>
+              {hazir.konum.ad}
             </span>
           )}
           {hazir && (
             <span className={eski ? "rozet eski" : "rozet"}
                   title={eski ? `Bu saatin verisi alınamadı; ${donemEtiketi(hazir.tahmin.bilgi.donem)} dönemine ait önceki veri gösteriliyor. Bir sonraki deneme ${sonraki}.`
-                              : `Tahmin verisi saat başını 10 geçe yenilenir (Türkiye saati). Son yenileme ${alindi}, sonraki ${sonraki}.`}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7" /><path d="M21 4v5h-5" /></svg>
-              <span className="gizli">Veri saati: </span>{eski ? `${donemEtiketi(hazir.tahmin.bilgi.donem).slice(-5)} verisi` : alindi}
+                              : `Tahmin verisi saat başını 10 geçe yenilenir (Türkiye saati). Sonraki yenileme ${sonraki}.`}>
+              {/* yenileme hep saat başını 10 geçe (":10", "on" okunur): bulunma eki her zaman "da" */}
+              {eski ? `${donemEtiketi(hazir.tahmin.bilgi.donem).slice(-5)} verisi gösteriliyor` : `Veri ${alindi}'da yenilendi`}
             </span>
           )}
         </div>
         <div className="ust-sag">
-        <div className="mod" role="group" aria-label="Görünüm">
-          {/* simgeler: Basit = özet kartı, Uzman = harita; adları ipucunda ve ekran okuyucuda okunur */}
-          <button type="button" aria-pressed={mod === "basit"} onClick={() => modSec("basit")} title="Basit görünüm" aria-label="Basit görünüm">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="4" y="3.5" width="16" height="17" rx="3.5" /><path d="M8.5 9h7M8.5 13h7M8.5 17h3.5" />
-            </svg>
-          </button>
-          <button type="button" aria-pressed={mod === "uzman"} onClick={() => modSec("uzman")} title="Uzman görünüm" aria-label="Uzman görünüm"
-                  onPointerEnter={uzmanOnYukle} onFocus={uzmanOnYukle}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z" /><path d="M9 4v13.5M15 6.5V20" />
-            </svg>
-          </button>
-        </div>
-        <button type="button" className="tema-dugme" onClick={paylas} title="Bu yerin bağlantısını paylaş" aria-label="Bu yerin bağlantısını paylaş">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PAYLAS_SIMGESI} /></svg>
-        </button>
-        <button type="button" className="tema-dugme" onClick={() => temaSec(SIRADAKI[tema.secim])}
-                title={`Tema: ${TEMA_ADI[tema.secim]}. Değiştirmek için dokun.`} aria-label={`Tema: ${TEMA_ADI[tema.secim]}. Değiştir: ${TEMA_ADI[SIRADAKI[tema.secim]]}.`}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            {tema.secim === "acik" && <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>}
-            {tema.secim === "koyu" && <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" />}
-            {tema.secim === "oto" && <><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" /></>}
-          </svg>
-        </button>
+          <div className="anahtar mod" role="group" aria-label="Görünüm">
+            <button type="button" aria-pressed={mod === "basit"} onClick={() => modSec("basit")}>Özet</button>
+            <button type="button" aria-pressed={mod === "uzman"} onClick={() => modSec("uzman")} onPointerEnter={uzmanOnYukle} onFocus={uzmanOnYukle}>Uzman</button>
+          </div>
+          <DahaMenusu paylas={paylas} tema={tema.secim} />
         </div>
       </header>
       {tost && <p className="tost" role="status">{tost}</p>}
@@ -300,14 +281,9 @@ export function App() {
         </p>
       )}
       {ipucuAcik && hazir && (
-        <aside className="yz ipucu" aria-label="Simgelerin anlamı">
-          <ul>
-            <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="3.5" /><path d="M8.5 9h7M8.5 13h7M8.5 17h3.5" /></svg>Basit görünüm: özet</li>
-            <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d={SAYFA_SIMGESI.harita} /></svg>Uzman görünüm: harita ve ayrıntılar</li>
-            <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z" /></svg>Kayıtlı yerler</li>
-            <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d={PAYLAS_SIMGESI} /></svg>Bu yerin bağlantısını paylaş</li>
-            <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 1 0 18z" /></svg>Açık / koyu tema</li>
-          </ul>
+        <aside className="yz ipucu" aria-label="Kısa tanıtım">
+          <p><b>Özet</b> bugünün havasını ve önümüzdeki günleri sade anlatır; <b>Uzman</b> haritayı, modelleri ve ayrıntılı grafikleri açar.
+            Paylaşma ve tema <b>⋯</b> menüsünde, kayıtlı yerler arama kutusunun yanında.</p>
           <button type="button" className="cip" onClick={ipucuKapat}>Anladım</button>
         </aside>
       )}
@@ -315,11 +291,12 @@ export function App() {
       {mod === "uzman" && (
         <Serit tur="nav" etiket="Uzman sayfaları" className="sayfalar" secili={sayfa}>
           {SAYFALAR.map(([k, ad]) => (
-            <button key={k} type="button" className="cip" aria-current={sayfa === k ? "page" : undefined} onClick={() => sayfaSec(k)} aria-label={ad}>
+            <button key={k} type="button" className={IKINCIL.has(k) ? "cip ikincil" : "cip"} aria-current={sayfa === k ? "page" : undefined} onClick={() => sayfaSec(k)} aria-label={ad}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={SAYFA_SIMGESI[k]} /></svg>
               <span aria-hidden="true">{k === "harita" ? <>Harita<i> ve analiz</i></> : ad}</span>
             </button>
           ))}
+          <DahaFazla sayfa={sayfa} sec={sayfaSec} />
         </Serit>
       )}
       {konumDurumu && <p className="cipler" role="status">{konumDurumu}</p>}
@@ -486,5 +463,71 @@ function KonumArama({ yerlesimler, sec }: { yerlesimler: Yerlesimler | null; sec
         </ul>
       )}
     </form>
+  );
+}
+
+/** Açık bir pencere dışına dokunulunca ya da Esc'e basılınca kapanır. */
+function useDisariKapat(acik: boolean, kapat: () => void, kutu: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    if (!acik) return;
+    const disari = (e: Event) => { if (!kutu.current?.contains(e.target as Node)) kapat(); };
+    const tus = (e: Event) => { if ((e as globalThis.KeyboardEvent).key === "Escape") kapat(); };
+    document.addEventListener("pointerdown", disari);
+    document.addEventListener("keydown", tus);
+    return () => { document.removeEventListener("pointerdown", disari); document.removeEventListener("keydown", tus); };
+  }, [acik, kapat, kutu]);
+}
+
+/** Başlıktaki "⋯" menüsü: seyrek kullanılan iki iş, paylaşma ve tema. */
+function DahaMenusu({ paylas, tema }: { paylas: () => void; tema: TemaSecimi }) {
+  const [acik, setAcik] = useState(false);
+  const kutu = useRef<HTMLDivElement>(null);
+  useDisariKapat(acik, () => setAcik(false), kutu);
+  const secenekler: readonly [TemaSecimi, string][] = [["oto", "Cihaza uy"], ["acik", "Açık"], ["koyu", "Koyu"]];
+  return (
+    <div className="dm" ref={kutu}>
+      <button type="button" className="dugme" aria-expanded={acik} aria-controls="daha-menusu" aria-label="Daha fazla: paylaş, tema" title="Paylaş, tema"
+              onClick={() => setAcik((a) => !a)}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+      </button>
+      {acik && (
+        <div className="dm-pencere" id="daha-menusu" role="dialog" aria-label="Paylaş ve tema">
+          <button type="button" className="dm-satir" onClick={() => { setAcik(false); paylas(); }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PAYLAS_SIMGESI} /></svg>
+            Bu yerin bağlantısını paylaş
+          </button>
+          <p className="dm-baslik" id="dm-tema">Tema</p>
+          <div className="anahtar" role="group" aria-labelledby="dm-tema">
+            {secenekler.map(([t, ad]) => <button key={t} type="button" aria-pressed={tema === t} onClick={() => temaSec(t)}>{ad}</button>)}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Telefonun alt çubuğundaki "Daha fazla" sekmesi: İklim, Deniz ve Öğren sayfaları buradan açılır. */
+function DahaFazla({ sayfa, sec }: { sayfa: Sayfa; sec: (s: Sayfa) => void }) {
+  const [acik, setAcik] = useState(false);
+  const kutu = useRef<HTMLDivElement>(null);
+  useDisariKapat(acik, () => setAcik(false), kutu);
+  const ikincilde = IKINCIL.has(sayfa);
+  return (
+    <div className="daha-fazla" ref={kutu}>
+      <button type="button" className="cip" aria-expanded={acik} aria-current={ikincilde ? "page" : undefined} onClick={() => setAcik((a) => !a)}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+        <span>{ikincilde ? SAYFALAR.find(([k]) => k === sayfa)![1] : "Daha fazla"}</span>
+      </button>
+      {acik && (
+        <div className="df-pencere" role="menu" aria-label="Diğer sayfalar">
+          {SAYFALAR.filter(([k]) => IKINCIL.has(k)).map(([k, ad]) => (
+            <button key={k} type="button" role="menuitem" aria-current={sayfa === k ? "page" : undefined} onClick={() => { setAcik(false); sec(k); }}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={SAYFA_SIMGESI[k]} /></svg>
+              {ad}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

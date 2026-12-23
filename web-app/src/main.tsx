@@ -2,8 +2,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 // yazı tipleri siteden sunulur (Google Fonts'a istek gitmez); yalnızca sayfada geçen harf aralıkları indirilir
-import "@fontsource-variable/inter/wght.css";
-import "@fontsource-variable/space-grotesk/wght.css";
+import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
+import "@fontsource-variable/bricolage-grotesque/opsz.css";
+import "./rakam.css";
 import "./stil.css";
 
 createRoot(document.getElementById("kok")!).render(<StrictMode><App /></StrictMode>);

@@ -182,7 +182,7 @@ export function Harita({ koyu, ortme, konum, kaynak, nokta, yukleniyor, hata }: 
   useEffect(() => {
     const h = harita.current;
     if (!h) return;
-    isaret.current ??= new maplibregl.Marker({ color: "#C6E066" });
+    isaret.current ??= new maplibregl.Marker({ color: "#93C462" });
     isaret.current.setLngLat([konum.lon, konum.lat]).addTo(h);
     if (!h.getBounds().contains([konum.lon, konum.lat])) h.easeTo({ center: [konum.lon, konum.lat], duration: 600 });
   }, [konum.lat, konum.lon]);

@@ -78,15 +78,24 @@ adresi alır.
 
 ### Görünüm kuralları
 
-- **Yazı:** iki aile. Metin ve sayılar Inter (eşit genişlikli rakamlarla), başlıklar Space Grotesk.
+- **Renk:** "Karadeniz" paleti. Koyu tema (varsayılan) koyu çam yeşili zemin (`#10303A`) ve çay yeşili vurgu
+  (`#93C462`); açık temada zemin `#E4EBE8`, vurgu `#3E6E2A`. Fındık rengi (`--findik`) yalnızca "şimdi" imlecidir.
+  İki tema renkleri `stil.css` içinde iki yerde tanımlıdır (cihaz teması ve elle seçilen açık tema): ikisi aynı kalmalı.
+- **Yazı:** iki aile. Metin Atkinson Hyperlegible Next (az görenler için tasarlanmış, harfleri birbirine benzemez),
+  başlıklar ve büyük sayılar Bricolage Grotesque. Atkinson'un sıfırı eğik çizgilidir; saat ve sıcaklık dolu bir ekranda
+  gürültü yaptığı için rakamlar (0–9) her yerde Bricolage'dan gelir (`src/rakam.css`, `unicode-range`).
+- **Gökyüzü şeridi** (`src/basit/GokSeridi.tsx`): saat başına bir dilim; renk gökyüzü türü, gece dilimleri koyu,
+  üstte sıcaklık çizgisi, altta yağış. Özet görünümde önümüzdeki 36 (geniş ekranda 48) saat; aynı bant Uzman
+  görünümün zaman çubuğudur (renkler seçili yerin nokta tahmininden, harita alanından değil).
 - **Köşe yarıçapı:** üç basamak, `--r-buyuk` (kartlar), `--r-orta` (düğme ve kutular), `--r-kucuk` (küçük öğeler).
 - **Grafik kartı** temayla birlikte koyulaşır. Seri renkleri açık karta göre tanımlıdır; koyu temada
   `src/grafik/renk.ts` içindeki karşılıklarıyla çizilir (Cizelge bunu kendisi yapar).
 - **Marka kırmızısı** (`--marka-kirmizi`, addaki "SS") pembeye çalar; uyarıların kırmızısından (`--tehlike`) ayrışır.
-- **Hava simgeleri** `src/ortak/HavaSimgesi.tsx` içinde çizilir (WMO koduna ve gündüz/geceye göre); günlük kartlarda,
-  24 saat grafiğinde ve kayıtlı yerler listesinde kullanılır.
-- **Telefonda** üst bölüm iki satırdır (logo ve simgeler; arama); Uzman sayfaları ekranın altındaki gezinme
-  çubuğundadır. Geniş ekranda üst bölüm tek satırdır, sayfalar onun altında şerit olarak durur.
+- **Hava simgeleri** `src/ortak/HavaSimgesi.tsx` içinde çizilir (WMO koduna ve gündüz/geceye göre); günlük listede
+  ve kayıtlı yerler listesinde kullanılır.
+- **Telefonda** üst bölüm iki satırdır (logo, Özet | Uzman, ⋯ menüsü; arama); Uzman sayfaları ekranın altındaki
+  beş sekmelik gezinme çubuğundadır (İklim, Deniz, Öğren "Daha fazla"da). Geniş ekranda üst bölüm tek satırdır,
+  yedi sayfa onun altında şerit olarak durur. Paylaşma ve tema ⋯ menüsündedir.
 - **Yükleme** sırasında içeriğin gri taslağı (iskelet) gösterilir; sayfa ve görünüm değişince içerik belirerek gelir
   (hareketi azalt ayarı açıksa canlandırma yapılmaz).
 
@@ -304,7 +313,7 @@ Neden GPL: harita katmanlarını çizen `@openmeteo/weather-map-layer` GPL-2.0 l
 dağıtıldığı için bütünün lisansı GPL-2.0 olmak zorunda.
 
 Pakete giren öteki kitaplıkların hepsi GPL-2.0 ile bağdaşan lisanslar taşır: React (MIT), MapLibre GL JS
-(BSD-3-Clause) ve bunların küçük bağımlılıkları (MIT, ISC, BSD, Unlicense). Yazı tipleri (Inter, Space Grotesk;
+(BSD-3-Clause) ve bunların küçük bağımlılıkları (MIT, ISC, BSD, Unlicense). Yazı tipleri (Atkinson Hyperlegible Next, Bricolage Grotesque;
 `@fontsource-variable`) SIL Open Font License 1.1 ile gelir ve siteden sunulur; Google Fonts'a istek gitmez. Denetlemek için:
 `npm ls --omit=dev --all` çıktısındaki paketlerin `license` alanına bakılır.
 

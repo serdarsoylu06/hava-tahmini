@@ -1,0 +1,12 @@
+/* Rakamlar Bricolage Grotesque'ten: Atkinson Hyperlegible Next'in sıfırı eğik çizgilidir ("Ø" gibi okunur) ve saat,
+   sıcaklık, basınç gibi sayıların bol olduğu bu arayüzde gürültü yapar. Bu yüz yalnızca 0–9'u kapsar (unicode-range);
+   gövde yazı tipinin önünde durur, harfler yine Atkinson'dan gelir. Dosya, başlık yazı tipinin zaten indirilen
+   latin dosyasıdır: ek indirme yoktur. */
+@font-face {
+  font-family: "Hava Rakam";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2") format("woff2-variations");
+  unicode-range: U+0030-0039;
+}

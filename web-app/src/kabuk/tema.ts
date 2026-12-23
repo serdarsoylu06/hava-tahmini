@@ -9,7 +9,7 @@ export const TEMA_ANAHTARI = "havalab_tema";
 export const SIRADAKI: Readonly<Record<TemaSecimi, TemaSecimi>> = { oto: "acik", acik: "koyu", koyu: "oto" };
 export const TEMA_ADI: Readonly<Record<TemaSecimi, string>> = { oto: "cihaza uy", acik: "açık", koyu: "koyu" };
 /** Tarayıcının üst çubuğunun rengi (stil.css'teki --zemin ile aynı). */
-const ZEMIN = { koyu: "#1C2829", acik: "#E8EEE2" } as const;
+const ZEMIN = { koyu: "#10303A", acik: "#E4EBE8" } as const;
 
 /** Saklanmış değeri çözer; tanınmayan her şey "oto"dur. */
 export function temaCoz(metin: string | null | undefined): TemaSecimi {
